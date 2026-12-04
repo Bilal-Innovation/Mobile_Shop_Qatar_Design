@@ -1,0 +1,701 @@
+/* Base and colours */
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  color: #142039;
+  background: #f5f7fc;
+  font: 15px/1.45 system-ui,sans-serif;
+  --blue: #224fdf;
+  --edge: #e1e6f0;
+}
+
+button,input,select,textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  background: white;
+  border: 0;
+  border-radius: 13px;
+  padding: 11px 14px;
+  font-weight: 650;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  touch-action: manipulation;
+}
+
+button:active {
+  filter: brightness(.92);
+}
+
+button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+button:focus-visible,input:focus,select:focus,textarea:focus {
+  outline: 3px solid #8ba7ff;
+}
+
+svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+
+h1,h2,h3,p {
+  margin: 0;
+}
+
+h1 {
+  font-size: 27px;
+  letter-spacing: -1px;
+}
+
+h2 {
+  font-size: 19px;
+  letter-spacing: -.45px;
+}
+
+h3 {
+  font-size: 16px;
+}
+
+small,.muted {
+  color: #58657b;
+  font-size: 13px;
+}
+
+small {
+  display: block;
+}
+
+strong,b {
+  font-weight: 690;
+}
+
+main,header {
+  max-width: 1120px;
+  margin: auto;
+  padding: 0 18px;
+}
+
+main {
+  padding-bottom: 145px;
+}
+
+/* Layout and branding */
+header,.row,.line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+header,.line {
+  justify-content: space-between;
+}
+
+header {
+  padding-top: 18px;
+  padding-bottom: 20px;
+}
+
+.brand {
+  font-size: clamp(16px,5vw,21px);
+  font-weight: 800;
+  letter-spacing: -.9px;
+}
+
+.logo,.tile {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  background: #eaf0ff;
+  color: var(--blue);
+}
+
+.logo {
+  background: #2250df;
+  color: white;
+  width: 36px;
+  height: 36px;
+}
+
+/* Status colours and buttons */
+.tag {
+  display: inline-block;
+  border-radius: 30px;
+  padding: 4px 9px;
+  font-weight: 650;
+  font-size: 12px;
+  background: #e7edff;
+  color: #2446aa;
+}
+
+.green {
+  background: #dff7ef;
+  color: #056446;
+}
+
+.amber {
+  background: #fff1d7;
+  color: #874400;
+}
+
+.purple {
+  background: #f0eaff;
+  color: #6436b3;
+}
+
+.red {
+  color: #ac253a;
+  background: #ffe8ec;
+}
+
+.good {
+  color: #04734e;
+}
+
+.primary,.active {
+  background: var(--blue);
+  color: white;
+}
+
+.link {
+  color: var(--blue);
+  background: transparent;
+  padding: 6px;
+  font-size: 14px;
+}
+
+.outline {
+  border: 1px solid var(--edge);
+}
+
+/* Grids and cards */
+.stack {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  min-width: 0;
+}
+
+.grid,.split,.actions {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 12px;
+}
+
+.split {
+  grid-template-columns: 1fr;
+  gap: 20px;
+}
+
+.card {
+  background: white;
+  border: 1px solid var(--edge);
+  border-radius: 19px;
+  padding: 17px;
+  box-shadow: 0 3px 10px #14203904;
+  min-width: 0;
+}
+
+/* Dashboard and sales chart */
+.hero {
+  background: linear-gradient(115deg,#153eaf,#2759e8 70%,#305aea);
+  color: white;
+  border: 0;
+  padding: 21px;
+  box-shadow: 0 8px 18px #244cc41c;
+}
+
+.hero small {
+  color: #e1ebff;
+}
+
+.big {
+  font-size: clamp(28px,6vw,40px);
+  letter-spacing: -1.2px;
+  font-weight: 740;
+  font-variant-numeric: tabular-nums;
+}
+
+.unit {
+  font-size: 14px;
+  letter-spacing: 0;
+  font-weight: 550;
+}
+
+.chart {
+  width: 100%;
+  height: 82px;
+  display: block;
+  margin-top: 6px;
+}
+
+.days {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #e5edff;
+}
+
+.hero .grid {
+  border-top: 1px solid #ffffff40;
+  padding-top: 13px;
+  margin-top: 15px;
+}
+
+.hero b {
+  font-size: 18px;
+}
+
+.actions {
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 6px;
+}
+
+.actions button {
+  flex-direction: column;
+  font-size: 12px;
+  padding: 12px 1px;
+  border: 1px solid var(--edge);
+  gap: 8px;
+}
+
+.actions .tile {
+  width: 39px;
+  height: 39px;
+}
+
+/* Product rows and lists */
+.item {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  gap: 11px;
+  padding: 14px 0;
+  border-radius: 0;
+  font-weight: 400;
+  background: transparent;
+  overflow-wrap: anywhere;
+}
+
+.item+.item,.rule {
+  border-top: 1px solid var(--edge);
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.right {
+  text-align: right;
+}
+
+.art {
+  width: 46px;
+  height: 50px;
+  background: #f1f4fa;
+  border-radius: 12px;
+}
+
+.wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.full {
+  width: 100%;
+}
+
+.metric {
+  font-size: 21px;
+  letter-spacing: -.6px;
+  overflow-wrap: anywhere;
+}
+
+/* Navigation */
+.nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  background: white;
+  border-top: 1px solid var(--edge);
+  padding: 6px 5px calc(7px + env(safe-area-inset-bottom));
+  z-index: 4;
+}
+
+.nav button {
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: #58657b;
+  padding: 6px 0;
+}
+
+.nav .sel {
+  color: var(--blue);
+}
+
+.nav .sell {
+  background: var(--blue);
+  color: white;
+  border-radius: 18px;
+}
+
+.chips {
+  display: flex;
+  gap: 7px;
+  overflow: auto;
+  padding: 3px;
+  scrollbar-width: none;
+}
+
+.chips button {
+  white-space: nowrap;
+  font-size: 13px;
+  min-height: 37px;
+  border-radius: 25px;
+  border: 1px solid var(--edge);
+}
+
+/* Forms and dialogs */
+input,select,textarea {
+  background: white;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #cbd4e2;
+  padding: 12px;
+  border-radius: 12px;
+  font-size: 16px;
+}
+
+label {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 620;
+  min-width: 0;
+}
+
+dialog {
+  width: min(510px,100%);
+  max-width: 100%;
+  max-height: 92dvh;
+  border: 0;
+  border-radius: 22px;
+  padding: 22px;
+  color: inherit;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background: #0c173b88;
+}
+
+dialog .stack {
+  gap: 13px;
+}
+
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+
+.notice {
+  padding: 12px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+}
+
+.bar {
+  position: sticky;
+  bottom: 88px;
+  box-shadow: 0 6px 25px #10295633;
+  z-index: 2;
+}
+
+.empty {
+  padding: 20px 4px;
+  text-align: center;
+  color: #58657b;
+}
+
+.receipt {
+  overflow-wrap: anywhere;
+}
+
+.receipt .line {
+  padding: 7px 0;
+}
+
+.receipt .line>*:last-child {
+  text-align: right;
+}
+
+#toast {
+  position: fixed;
+  bottom: 105px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #142039;
+  color: white;
+  border-radius: 15px;
+  padding: 12px 20px;
+  width: max-content;
+  max-width: 95%;
+  z-index: 6;
+}
+
+video {
+  width: 100%;
+  max-height: 300px;
+  background: #142039;
+  border-radius: 14px;
+}
+
+/* PIN screen */
+.pin {
+  max-width: 360px;
+  margin: 9vh auto;
+  text-align: center;
+}
+
+.pin input {
+  text-align: center;
+  letter-spacing: 10px;
+  font-size: 24px;
+}
+
+.pin .logo {
+  width: 62px;
+  height: 62px;
+  margin: auto;
+  border-radius: 18px;
+}
+
+.num button {
+  font-size: 21px;
+  min-height: 53px;
+  background: #eff3fb;
+}
+
+.num {
+  grid-template-columns: repeat(3,1fr);
+}
+
+#status button {
+  font-size: 12px;
+  padding: 7px 9px;
+  min-height: 36px;
+}
+
+.hide {
+  display: none!important;
+}
+
+.compact {
+  padding: 9px;
+}
+
+.danger {
+  color: #ad2338;
+}
+
+.space {
+  margin-top: 14px;
+}
+
+/* Responsive layout */
+@media (max-width:360px) {
+  header {
+    gap: 5px;
+  }
+
+  .brand {
+    gap: 5px;
+  }
+
+  .actions button {
+    font-size: 11px;
+  }
+
+/* Product rows and lists */
+  .item {
+    gap: 6px;
+  }
+
+  .art {
+    width: 34px;
+  }
+
+  .metric {
+    font-size: 17px;
+  }
+
+  .nav button {
+    font-size: 11px;
+  }
+
+}
+
+/* Responsive layout */
+@media (max-width:600px) {
+  dialog {
+    margin: auto auto 0;
+    border-radius: 24px 24px 0 0;
+    padding-bottom: calc(26px + env(safe-area-inset-bottom));
+  }
+
+/* PIN screen */
+  .pin {
+    margin-top: 2vh;
+  }
+
+/* Product rows and lists */
+  .item {
+    font-size: 14px;
+  }
+
+  .card {
+    padding: 15px;
+  }
+
+/* Dashboard and sales chart */
+  .hero {
+    padding: 19px;
+  }
+
+}
+
+/* Responsive layout */
+@media (min-width:820px) {
+  body {
+    padding-left: 155px;
+  }
+
+/* Navigation */
+  .nav {
+    width: 155px;
+    top: 0;
+    flex-direction: column;
+    padding: 24px 13px;
+    gap: 10px;
+    border-right: 1px solid var(--edge);
+  }
+
+  .nav button {
+    flex: none;
+    flex-direction: row;
+    justify-content: flex-start;
+    padding: 15px;
+    font-size: 15px;
+    gap: 10px;
+  }
+
+  .nav .sel:not(.sell) {
+    background: #eaf0ff;
+  }
+
+  .split {
+    grid-template-columns: 1.1fr 1fr;
+    align-items: start;
+  }
+
+  main,header {
+    padding-left: 30px;
+    padding-right: 30px;
+  }
+
+  .chart {
+    height: 106px;
+  }
+
+  .bar {
+    bottom: 18px;
+  }
+
+  body:has(.pin) {
+    padding: 0;
+  }
+
+}
+
+/* Receipt printing */
+@media print {
+  body {
+    background: white;
+    padding: 0;
+  }
+
+  body>*:not(dialog),dialog>*:not(.receipt),.noPrint,dialog .noPrint {
+    display: none!important;
+  }
+
+  dialog[open] {
+    display: block;
+    position: static;
+    width: 100%;
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+    margin: 0;
+  }
+
+  dialog::backdrop {
+    display: none;
+  }
+
+  body:has(dialog[open]) {
+    overflow: visible;
+  }
+
+  .receipt {
+    font-size: 12px;
+  }
+
+  @page {
+    margin: 5mm;
+  }
+
+}
+
+/* Utility classes */
+.dialog-heading {
+  margin-bottom: 16px;
+}
+
+.preview-note {
+  text-align: center;
+}
+
+.expense-divider {
+  border: 0;
+  border-top: 1px solid #eee;
+}
+
+.share-copy {
+  position: absolute;
+  left: -9999px;
+}
+
