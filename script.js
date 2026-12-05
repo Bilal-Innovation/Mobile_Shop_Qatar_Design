@@ -179,7 +179,7 @@
         };
       });
       return {
-        shop: 'MobileDesk',
+        shop: 'BangashMobile',
         pin: '1234',
         products,
         sales,
