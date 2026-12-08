@@ -314,7 +314,7 @@ header {
   overflow-wrap: anywhere;
 }
 
-.item + .item,
+.item+.item,
 .rule {
   border-top: 1px solid var(--edge);
 }
@@ -473,7 +473,7 @@ body:has(dialog[open]) {
   padding: 7px 0;
 }
 
-.receipt .line > *:last-child {
+.receipt .line>*:last-child {
   text-align: right;
 }
 
@@ -670,8 +670,8 @@ video {
     padding: 0;
   }
 
-  body > *:not(dialog),
-  dialog > *:not(.receipt),
+  body>*:not(dialog),
+  dialog>*:not(.receipt),
   .noPrint,
   dialog .noPrint {
     display: none !important;
@@ -1356,7 +1356,7 @@ summary {
   font-weight: bold;
 }
 
-details[open] > summary {
+details[open]>summary {
   margin-bottom: 13px;
 }
 
@@ -1456,6 +1456,7 @@ dialog::backdrop {
 }
 
 @media print {
+
   body,
   dialog[open] {
     background: white;
@@ -1520,24 +1521,29 @@ body:not(.dark) {
   --edge: #cdd4e0;
   --sub: #515d70;
 }
+
 body.dark {
   --edge: #566071;
 }
+
 .shop {
   display: flex;
   align-items: center;
   gap: 10px;
   min-height: 34px;
 }
+
 header .shop {
   font-size: 23px;
 }
+
 .brandImg {
   width: 40px;
   height: 40px;
   object-fit: contain;
-  border-radius: 10px;
+  border-radius: 50%;
 }
+
 .card,
 .nav,
 .tools button,
@@ -1547,48 +1553,58 @@ header .shop {
 .counter .cell {
   border: 1px solid var(--edge);
 }
+
 input,
 select,
 textarea {
   border: 1px solid #8996aa;
 }
+
 :focus-visible {
   outline: 3px solid #1988db;
   outline-offset: 2px;
 }
+
 .tools .avatar {
   background: #086cc6;
   color: white;
 }
+
 button.wa {
   background: #08744c;
   color: white;
   font-weight: 700;
 }
+
 .journalTools {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) 44px;
   gap: 8px;
 }
+
 .journalTools button {
   font-size: 28px;
   padding: 0;
   border-radius: 13px;
 }
+
 .journalTools input {
   border-radius: 26px;
   font-size: 14px;
   padding: 12px;
 }
+
 .dayLabel {
   font-size: 14px;
   color: var(--sub);
   margin: 18px 3px 10px;
 }
+
 .card.ledger {
   padding: 0 13px;
   border-radius: 19px;
 }
+
 button.movement {
   display: grid;
   grid-template-columns: 34px minmax(0, 1fr) auto;
@@ -1605,9 +1621,11 @@ button.movement {
   color: var(--ink);
   overflow-wrap: anywhere;
 }
-button.movement + .movement {
+
+button.movement+.movement {
   border-top: 1px solid var(--edge);
 }
+
 .movement small {
   display: block;
   color: var(--sub);
@@ -1615,76 +1633,95 @@ button.movement + .movement {
   margin-top: 4px;
   font-weight: 400;
 }
+
 .movement .value {
   text-align: right;
   max-width: 31vw;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+
 .movement .value,
 .movement .flight {
   color: #06734c;
 }
+
 .out .value,
 .out .flight {
   color: #b52c35;
 }
+
 .dark .movement .value,
 .dark .flight {
   color: #69e5af;
 }
+
 .dark .out .value,
 .dark .out .flight {
   color: #ff9da3;
 }
+
 .flight svg {
   width: 33px;
   height: 33px;
   stroke-width: 1.6;
 }
+
 .out .flight {
   transform: scaleX(-1);
 }
+
 .presets {
   display: flex;
   flex-wrap: wrap;
   gap: 9px;
   margin: 12px 0;
 }
+
 .presets button {
   border-radius: 24px;
 }
+
 .presets button.chosen {
   background: #075dae;
   color: white;
 }
-dialog .grid > * {
+
+dialog .grid>* {
   min-width: 0;
 }
+
 input[type='date'] {
   min-width: 0;
   max-width: 100%;
 }
+
 .copySlip {
   position: absolute;
   left: -9999px;
   width: 350px;
 }
+
 .copySlip .line {
   display: block;
 }
+
 .copySlip .line b:before {
   content: ' ';
 }
+
 #toast {
   pointer-events: none;
 }
+
 @media (max-width: 700px) {
   .nav button {
     font-size: 12px;
   }
 }
+
 @media print {
+
   body,
   dialog,
   .receipt,
@@ -1693,36 +1730,533 @@ input[type='date'] {
     color: black !important;
     box-shadow: none !important;
   }
+
   dialog[open] {
     position: static !important;
     max-height: none !important;
     overflow: visible !important;
     border: 0;
   }
+
   .receipt {
     max-width: 72mm;
     margin: auto;
   }
 }
+
 button.primary,
 .nav .sell .orb {
   background: linear-gradient(145deg, #0879ce, #004fa9);
   color: white;
 }
+
 button:focus-visible {
   outline: 3px solid #2391ed;
   outline-offset: 2px;
 }
-#readings select { width:100%; min-width:0; }
-#scanmsg + #readings { overflow-wrap:anywhere; }
-dialog video:not([hidden]) { max-height:32vh; object-fit:contain; background:#111827; }
 
-/* Lock screen shop logo */
-.shop-logo {
-  width: 120px;
-  height: 120px;
+#readings select {
+  width: 100%;
+  min-width: 0;
+}
+
+#scanmsg+#readings {
+  overflow-wrap: anywhere;
+}
+
+dialog video:not([hidden]) {
+  max-height: 32vh;
   object-fit: contain;
-  border-radius: 50%;
+  background: #111827;
+}
+
+
+/* Daily sales, receipt actions and shop identity */
+.dayLabel {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap
+}
+
+.dailyTotal {
+  margin-left: auto;
+  text-align: right;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums
+}
+
+.dailyTotal small {
   display: block;
-  margin: 0 auto;
+  color: var(--sub);
+  margin-top: 4px;
+  font-weight: 500
+}
+
+.movement .imeiLine {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums
+}
+
+.brandFallback:not([hidden]) {
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  background: #11253b;
+  color: white;
+  border-radius: 12px;
+  font-weight: 700
+}
+
+.pin .brandImg,
+.pin .brandFallback:not([hidden]) {
+  width: 112px;
+  height: 112px;
+  margin: auto;
+  border-radius: 50%;
+  font-size: 36px
+}
+
+.sigPreview {
+  width: 160px;
+  height: 65px;
+  object-fit: contain;
+  background: white;
+  border: 1px solid var(--edge)
+}
+
+.paper {
+  padding: 0;
+  background: white;
+  border: 1px solid #c9d4df;
+  overflow: hidden;
+  border-radius: 14px
+}
+
+.paper img {
+  width: 100%;
+  display: block;
+  height: auto;
+  border-bottom: 1px solid #ccd4df
+}
+
+#slipActions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px
+}
+
+#slipActions button {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 66px;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: clamp(11px, 3vw, 14px);
+  padding: 8px 2px;
+  border-radius: 13px
+}
+
+#slipActions svg {
+  width: 21px;
+  height: 21px
+}
+
+@media print {
+  .paper img {
+    break-after: page
+  }
+
+  .paper img:last-child {
+    break-after: auto
+  }
+}
+
+/* All transaction filters share a single list. */
+.journalTabs,
+.statementActions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px
+}
+
+.journalTabs button,
+.statementActions button {
+  padding: 9px 2px;
+  min-height: 43px;
+  font-size: 13px
+}
+
+.journalTabs .active {
+  background: #122947;
+  color: white;
+  border: 1px solid #122947
+}
+
+.dark .journalTabs .active {
+  background: #b8dbff;
+  color: #122947
+}
+
+.movement.spent .value,
+.movement.spent .flight {
+  color: #a02b35
+}
+
+.movement.purchase .value,
+.movement.purchase .flight {
+  color: #554296
+}
+
+.dark .spent .value,
+.dark .spent .flight {
+  color: #ffa4aa
+}
+
+.dark .purchase .value,
+.dark .purchase .flight {
+  color: #cfc1ff
+}
+
+.recordLine {
+  overflow-wrap: anywhere;
+  border-top: 1px solid var(--edge);
+  padding: 10px 0
+}
+
+#sheet {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--edge);
+  border-radius: 10px
+}
+
+button:disabled {
+  opacity: .55;
+  cursor: default
+}
+
+@media(max-width:370px) {
+  .statementActions button {
+    font-size: 11px
+  }
+}
+
+/* Calendar summary and customer balances */
+.monthShare {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  font-size: 13px
+}
+
+.monthShare svg {
+  width: 17px;
+  height: 17px
+}
+
+.monthly .cell {
+  min-height: 82px;
+  overflow-wrap: anywhere
+}
+
+.monthly .cell strong {
+  margin: 3px 0;
+  font-size: clamp(15px, 4.5vw, 19px);
+  font-variant-numeric: tabular-nums
+}
+
+.scopeDivider {
+  margin: 14px 0 4px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--sub);
+  font-weight: 700;
+  font-size: 12px
+}
+
+.scopeDivider:after {
+  content: "";
+  height: 1px;
+  background: var(--edge);
+  flex: 1
+}
+
+.monthPicture {
+  width: 100%;
+  max-height: 54vh;
+  object-fit: contain;
+  border-radius: 15px;
+  background: white;
+  border: 1px solid var(--edge)
+}
+
+.dueBanner {
+  background: #122947;
+  color: white;
+  padding: 18px;
+  border-radius: 18px
+}
+
+.dueBanner small {
+  color: #dbe9fa
+}
+
+.dueBanner strong {
+  display: block;
+  font-size: 28px;
+  margin: 6px 0
+}
+
+.debtCard {
+  overflow-wrap: anywhere
+}
+
+.debtCard .line b:last-child {
+  color: var(--blue)
+}
+
+button.debtBill {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  border: 0;
+  border-top: 1px solid var(--edge);
+  border-radius: 0;
+  margin-top: 10px;
+  padding: 12px 0 2px;
+  background: transparent;
+  color: var(--ink)
+}
+
+.debtBill small {
+  display: block;
+  margin-top: 4px
+}
+
+.balanceTabs button {
+  font-size: 13px
+}
+
+.duePair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 12px 0 4px;
+  padding-top: 12px;
+  border-top: 1px solid currentColor;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45
+}
+
+.duePair span+span {
+  border-left: 1px solid currentColor;
+  padding-left: 12px
+}
+
+.duePair b {
+  display: block;
+  font-size: 16px;
+  overflow-wrap: anywhere
+}
+
+.dueBanner .duePair {
+  margin-bottom: 14px
+}
+
+.monthHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  margin-bottom: 9px
+}
+
+.dash .monthly h2 {
+  margin: 0;
+  font-size: 17px;
+  letter-spacing: -.35px
+}
+
+.monthHead .monthShare {
+  background: transparent;
+  color: var(--blue);
+  padding: 6px;
+  min-height: 36px
+}
+
+.sixCells {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px
+}
+
+.sixCells .metric {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  min-width: 0;
+  min-height: 78px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 12px 13px;
+  border-radius: 17px;
+  background: var(--soft);
+  box-shadow: none;
+  border: 1px solid color-mix(in srgb, var(--ink) 15%, var(--paper));
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.25
+}
+
+.sixCells .metric:first-child {
+  background: var(--sky)
+}
+
+.metricLabel {
+  color: color-mix(in srgb, var(--ink) 38%, var(--sub))
+}
+
+.metricLabel i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin: 0 7px 2px 0
+}
+
+.metric strong {
+  display: block;
+  font-size: clamp(17px, 5vw, 22px);
+  letter-spacing: -.45px;
+  font-weight: 700;
+  margin-top: 2px
+}
+
+.sixCells .duesMetric {
+  font-size: 12px;
+  gap: 4px;
+  padding-block: 9px
+}
+
+.duesMetric>span {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 6px;
+  flex-wrap: wrap
+}
+
+.duesMetric>span+span {
+  border-top: 1px solid var(--edge);
+  padding-top: 5px
+}
+
+.duesMetric strong {
+  font-size: 14px;
+  letter-spacing: -.2px;
+  margin: 0
+}
+
+@media(max-width:420px) {
+  .sixCells .metric {
+    padding-inline: 10px;
+    font-size: 14px
+  }
+
+  .sixCells .duesMetric {
+    font-size: 12px
+  }
+
+  .duesMetric>span {
+    display: block
+  }
+}
+
+.shopIdentity {
+  min-width: 0
+}
+
+header .shop .stockWorth {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 0 6px;
+  background: transparent;
+  color: var(--sub);
+  box-shadow: none;
+  border: 0;
+  min-height: 24px;
+  padding: 1px 0;
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  letter-spacing: 0;
+  font-weight: 500;
+  text-align: left
+}
+
+.stockWorth b {
+  color: var(--blue);
+  font-size: 14px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums
+}
+
+
+
+/* ===== Perfect circular shop logo ===== */
+
+.brandImg,
+.brandFallback:not([hidden]) {
+  width: 42px;
+  height: 42px;
+  min-width: 42px;
+  min-height: 42px;
+  border-radius: 50% !important;
+  overflow: hidden;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+
+.brandImg {
+  object-fit: cover;
+  display: block;
+}
+
+/* Login screen logo */
+.pin .brandImg,
+.pin .brandFallback:not([hidden]) {
+  width: 112px;
+  height: 112px;
+  min-width: 112px;
+  min-height: 112px;
+  border-radius: 50% !important;
+  object-fit: cover;
+  margin: auto;
+}
+
+/* Keep circular logos in browser printing */
+@media print {
+  .brandImg,
+  .brandFallback:not([hidden]) {
+    border-radius: 50% !important;
+    overflow: hidden;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
 }

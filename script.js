@@ -77,10 +77,9 @@ const icon = (k) =>
     '" stroke-linecap="round" stroke-linejoin="round"><path d="' +
     paths[k] +
     '"/></svg>',
-logo = '<img src="./images/logo.jpeg" class="shop-logo" alt="Bangash Mobile">',
-    tile = (k, t = '') => '<span class="tile ' + t + '">' + icon(k) + '</span>',
+  logo = '<span class="logo">' + icon('logo') + '</span>',
+  tile = (k, t = '') => '<span class="tile ' + t + '">' + icon(k) + '</span>',
   btn = (s, a, cl = '', title = '') =>
-
     '<button type="button" class="' +
     cl +
     '" onclick="' +
@@ -250,7 +249,7 @@ function seed() {
         d,
         t: ['15:42', '14:18', '12:06', '17:35'][i] || '10:30',
         name: i === 0 ? 'Omar Ali' : i === 3 ? 'Sara Khan' : '',
-        tel: '',
+        tel: i===0?'+974 0000 1208':i===3?'+974 0000 1205':'',
         method: i % 2 ? 'Cash' : 'Card',
         total: p.price * q,
         paid: p.price * q - due,
@@ -278,6 +277,8 @@ function seed() {
     products,
     sales,
     expenses: [
+      {d:today(),t:'09:30',category:'Wi-Fi / internet',name:'Monthly broadband',payee:'Shop internet provider',reference:'NET-45',amount:12000,method:'Bank'},
+      {d:day(-2),t:'09:00',category:'Shop rent',name:'Monthly rent',payee:'Property office',reference:'RENT-12',amount:95000,method:'Bank'},
       {
         d: today(),
         name: 'Delivery',
@@ -302,7 +303,10 @@ function seed() {
         method: 'Bank',
       },
     ],
-    payments: [],
+    payments: [
+      {d:today(),t:'16:15',bid:0,name:'Doha Mobile Supply',amount:20000,method:'Bank',reference:'TR-801'},
+      {d:today(),t:'11:20',sid:1205,name:'Sara Khan',amount:5000,method:'Cash',reference:'RC-214'}
+    ],
     refunds: [
       {
         sid: sample.id,
@@ -336,7 +340,7 @@ try {
           ...db,
           products: [],
           sales: [],
-          expenses: [],
+          payments: [], expenses: [],
           refunds: [],
           buys: [],
         }
@@ -455,7 +459,12 @@ window.addEventListener('offline', () => {
   if (!locked) showStatus();
 });
 
-function navTo(p) {
+function openHistory(tab='All'){
+  navTo('history',tab);
+}
+function navTo(p,tab='All') {
+  if(p==='expenses'){p='history';tab='Expenses'}
+  if(p==='history')journalTab=tab;
   closeBox();
   page = p;
   filter = 'All';
@@ -507,7 +516,7 @@ function render() {
   if (locked) {
     m.innerHTML =
       '<section class="pin card stack">' +
-      (brandImage() || logo) +
+      brandImage() +
       '<h1>' +
       esc(db.shop) +
       '</h1><p>Enter your shop PIN</p><input id="pin" aria-label="Shop PIN" type="password" inputmode="numeric" maxlength="4" autocomplete="off" onkeydown="if(event.key===\'Enter\')unlock()"><div class="num grid">' +
@@ -553,7 +562,6 @@ function render() {
       more,
       history: historyPage,
       reports,
-      expenses,
       cash,
     }[page]() +
     '<small class="space preview-note">Design preview · Use sample data only · ' +
@@ -564,25 +572,19 @@ function render() {
     results();
   }
   if (page === 'cash') countCash();
+  queueMicrotask(remindIfReady);
 }
 
 // Dashboard and sales totals
 
-function stats(a, b) {
-  let range = (x) => x.d >= a && x.d <= b,
-    s = db.sales.filter(range),
-    r = db.refunds.filter(range),
-    e = db.expenses.filter(range),
-    sales = sum(s, (x) => x.total) - sum(r, (x) => x.amount),
-    cost = sum(s, (x) => sum(x.lines, (l) => l.cost * l.q)) - sum(r, (x) => x.cost),
-    expenses = sum(e, (x) => x.amount);
-  return {
-    sales,
-    cost,
-    expenses,
-    profit: sales - cost - expenses,
-    count: s.length,
-  };
+function stats(a,b){
+  const inRange=x=>x.d>=a && x.d<=b;
+  const totals=figures([
+    ...db.sales.filter(inRange).map(source=>({kind:'Sales',source,n:source.total,cost:sum(source.lines,l=>l.cost*l.q)})),
+    ...db.refunds.filter(inRange).map(source=>({kind:'Returns',source,n:-source.amount,cost:-source.cost})),
+    ...db.expenses.filter(inRange).map(source=>({kind:'Expenses',source,n:-source.amount}))
+  ]);
+  return {...totals,sales:totals.net};
 }
 const due = (s) =>
     s.total -
@@ -658,7 +660,7 @@ function catalog() {
               (p) => p.q,
             ),
           ),
-          metric('Stock cost · QAR', fmt(sum(db.products, (p) => p.q * p.cost))),
+          metric('Stock cost · QAR', fmt(stockValue())),
         )) +
     '<div class="row"><input type="search" aria-label="Search inventory" placeholder="Name, IMEI, category or code" value="' +
     esc(query) +
@@ -933,7 +935,7 @@ function stockSave(f) {
     db.products.unshift(p);
   }
   db.buys.push({
-    pid: p.id,
+    pid: p.id,reference:f.reference||'',t:!f.acquired||f.acquired===today()?time():'',
     d: f.acquired || today(),
     name: f.name2 || 'Unspecified',
     tel: f.tel,
@@ -1136,74 +1138,219 @@ function policy(d, n) {
   return !n ? 'None' : (today() >= shift(d, n) ? 'Expired' : 'Through') + ' ' + date(shift(d, n - 1));
 }
 
-function receipt(id) {
-  let s = sale(id);
-  modal(
-    'Invoice #' + id,
-    '<section class="receipt">' +
-      brandImage() +
-      '<h2>' +
-      esc(db.shop) +
-      '</h2><small>Sample receipt #' +
-      id +
-      ' · ' +
-      date(s.d) +
-      ' · ' +
-      s.t +
-      '</small><p>' +
-      esc(s.name || 'Walk-in') +
-      ' ' +
-      esc(s.tel) +
-      '</p>' +
-      s.lines
-        .map(
-          (x, i) =>
-            '<div class="rule">' +
-            line(esc(x.name) + ' × ' + x.q, money(x.net)) +
-            '<small>' +
-            esc([x.imei, x.imei2, x.serial].filter(Boolean).join(' · ')) +
-            '</small><small>Warranty · ' +
-            policy(s.d, x.w) +
-            '<br>Return · ' +
-            policy(s.d, x.r) +
-            '</small>' +
-            (x.returned ? tag(x.returned + ' returned', 'amber') : '') +
-            (x.returned < x.q && x.r && today() < shift(s.d, x.r)
-              ? btn('Return item', 'refund(' + id + ',' + i + ')', 'link noPrint')
-              : '') +
-            '</div>',
-        )
-        .join('') +
-      '<div class="rule">' +
-      line('Discount included', money(s.discount)) +
-      line('Original sale', money(s.total)) +
-      (s.trade ? line('Trade-in · ' + esc(s.incoming?.name), money(s.trade)) : '') +
-      line('Paid at sale · ' + s.method, money(s.paid)) +
-      db.payments
-        .filter((x) => x.sid === id)
-        .map((x) => line('Payment · ' + date(x.d), money(x.amount)))
-        .join('') +
-      db.refunds
-        .filter((x) => x.sid === id)
-        .map(
-          (x) =>
-            line('Return · ' + esc(x.name), money(x.amount)) +
-            '<small>Due reduced ' +
-            money(x.credit) +
-            ' · Refunded ' +
-            money(x.amount - x.credit) +
-            ' via ' +
-            x.method +
-            '</small>',
-        )
-        .join('') +
-      line('Outstanding', money(due(s))) +
-      '</div></section><div class="stack noPrint space">' +
-      (due(s) ? btn('Receive payment', 'payment(' + id + ',false)', 'primary') : '') +
-      slipActions(s),
-  );
-  prepareSlip(id);
+// The receipt preview and all three actions share one set of rendered pages.
+const shopMark = () => (db.shop.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('') || 'BM').toUpperCase();
+function brandImage(){
+  return '<span class="brandFallback">'+esc(shopMark())+'</span><img class="brandImg" alt="" src="'+
+    esc(db.image || './images/logo.jpeg')+'" onload="this.previousElementSibling.hidden=true" onerror="this.hidden=true">';
 }
+function signatureSettings(){
+  return '<label>Authorised signature image<input type="file" accept="image/png,image/jpeg" onchange="loadSignature(this)"></label>'+
+    '<input type="hidden" name="signature" value="'+esc(db.signature||'')+'">'+
+    '<img class="sigPreview" alt="Signature preview" '+(db.signature?'src="'+esc(db.signature)+'"':'hidden')+'>'+
+    btn('Clear uploaded signature','setSignature("")','link')+
+    '<small>Use only an approved image. It appears on every generated receipt, including reprints. Without an upload the app checks images/signature.png, then leaves a line for signing by hand.</small>'+
+    field('Shop address or contact','contact',db.contact||'','text','maxlength="100"')+
+    field('Authorised signatory name','signer',db.signer||'','text','maxlength="45"');
+}
+function setSignature(src){
+  dlg.querySelector('[name=signature]').value=src;
+  const img=dlg.querySelector('.sigPreview');
+  img.hidden=!src;
+  img.src=src;
+}
+async function loadSignature(input){
+  const file=input.files[0];
+  if(!file)return;
+  const submit=input.form.querySelector('button:not([type])');
+  submit.disabled=true;
+  try{
+    const bitmap=await createImageBitmap(file),c=document.createElement('canvas');
+    const scale=Math.min(1,900/bitmap.width,360/bitmap.height);
+    c.width=Math.max(1,Math.round(bitmap.width*scale));
+    c.height=Math.max(1,Math.round(bitmap.height*scale));
+    c.getContext('2d').drawImage(bitmap,0,0,c.width,c.height);
+    bitmap.close();
+    if(input.isConnected)setSignature(c.toDataURL('image/png'));
+  }catch{toast('Choose a valid PNG or JPEG signature.')}
+  finally{submit.disabled=false}
+}
+async function receiptAsset(src){
+  try{
+    const img=new Image();
+    img.src=src;
+    await img.decode();
+    // Some browsers block exporting images from file URLs. Test before drawing.
+    const test=document.createElement('canvas');
+    test.getContext('2d').drawImage(img,0,0,1,1);
+    test.toDataURL();
+    return img;
+  }catch{return null}
+}
+function identifiers(x){
+  return [[x.imei2?'IMEI 1':'IMEI',x.imei],['IMEI 2',x.imei2],['Serial',x.serial]]
+    .filter(([,v])=>v).map(([label,v])=>label+'  '+v);
+}
+let slipFile;
+async function receipt(id){
+  const s=sale(id);
+  slipFile=null;
+  const returns=s.lines.map((x,i)=>x.returned<x.q && x.r && today()<shift(s.d,x.r)
+    ?btn('Return '+esc(x.name),'refund('+id+','+i+')','outline'):'').join('');
+  modal('Invoice #'+id,'<section class="receipt paper" aria-label="Receipt preview">Preparing PDF…</section>'+
+    '<div class="stack noPrint space">'+returns+
+    (due(s)?btn('Receive payment','payment('+id+',false)','primary'):'')+
+    '<div id="slipActions"></div><small id="docHint"></small></div>');
+  const target=dlg.querySelector('.paper');
+  const [mark,signature]=await Promise.all([
+    receiptAsset(db.image||'./images/logo.jpeg'),receiptAsset(db.signature||'./images/signature.png')
+  ]);
+  if(!target.isConnected||!dlg.open)return;
+  try{
+    const pages=invoicePages(s,mark,signature);
+    slipFile=pdfPages('Invoice-'+id,pages.length,i=>pages[i]);
+    target.replaceChildren(...pages.map(({canvas,description})=>{
+      const img=new Image();
+      img.src=canvas.toDataURL('image/jpeg',0.94);
+      img.alt=description;
+      return img;
+    }));
+    $('#slipActions').innerHTML=btn(icon('exportFile')+'Save PDF','downloadFile(slipFile)','outline')+
+      btn(icon('share')+'WhatsApp','sharePDF(slipFile)','wa')+
+      btn(icon('print')+'Print','printReceipt()','primary');
+    $('#docHint').textContent=[
+      'Choose WhatsApp and the recipient in the share menu. Print opens the same PDF.',
+      !mark?'Using shop initials. Add the shop logo in Settings.':'',
+      !signature?'No signature image loaded. Add one in Settings or sign by hand.':''
+    ].join(' ');
+  }catch(error){target.textContent='The receipt could not be prepared. Reopen the saved invoice to retry.';console.error(error)}
+}
+function printReceipt(){printPDF(slipFile)}
+function printPDF(file){
+  const url=URL.createObjectURL(file);
+  const viewer=window.open(url,'_blank');
+  if(!viewer){downloadFile(file);toast('Open the downloaded PDF and choose Print.')}
+  else {
+    // Some mobile PDF viewers require the user to select Print in their own menu.
+    try{viewer.addEventListener('load',()=>{try{viewer.focus();viewer.print()}catch{}},{once:true})}catch{}
+  }
+  setTimeout(()=>URL.revokeObjectURL(url),300000);
+}
+
+// Lay out an 80 mm receipt in logical pixels, then render at print resolution.
+function invoicePages(s,mark,signature){
+  const width=360,margin=18,right=342,blue='#075b9e',ink='#122339',grey='#43546a';
+  const measure=document.createElement('canvas').getContext('2d');
+  const font=(size,bold)=>(bold?'700 ':'400 ')+size+'px Arial, sans-serif';
+  const blocks=[];
+  const row=(left,right='',style='normal')=>({left:String(left),right,style});
+  const detail=t=>row(t,'','detail');
+  blocks.push([row('Customer',buyer(s)),...(s.tel?[detail(s.tel)]:[])]);
+  for(const x of s.lines){
+    blocks.push([row(x.name+' × '+x.q,money(x.net),'bold'),
+      ...identifiers(x).map(v=>row(v,'','identifier')),
+      detail('Warranty · '+policy(s.d,x.w)),detail('Return · '+policy(s.d,x.r)),
+      ...(x.returned?[detail(x.returned+' returned')]:[])]);
+  }
+  blocks.push([row('Subtotal',money(s.total+s.discount)),
+    ...(s.discount?[row('Discount','−'+money(s.discount))]:[]),
+    row('Invoice total',money(s.total),'bold'),row('Paid · '+s.method,money(s.paid)),
+    ...(s.trade?[row('Trade-in',money(s.trade))]:[])]);
+  for(const p of db.payments.filter(p=>p.sid===s.id))blocks.push([row('Payment · '+date(p.d),money(p.amount))]);
+  for(const r of db.refunds.filter(r=>r.sid===s.id))blocks.push([
+    row('Return · '+r.name,'−'+money(r.amount)),detail(date(r.d)+' · Due reduced '+money(r.credit)),
+    detail('Refunded via '+r.method+' · '+money(r.amount-r.credit))]);
+  blocks.push([row('Balance due',money(due(s)),'total')]);
+
+  const sheets=[[]];
+  let used=0;
+  for(const block of blocks){
+    const lines=[];
+    for(const item of block){
+      const {left,right:value,style}=item;
+      const size=style==='total'?17:style==='detail'?12:14;
+      const bold=['bold','total','identifier'].includes(style);
+      measure.font=font(size,bold);
+      const space=324-(value?Math.min(151,measure.measureText(value).width)+12:0);
+      let part='',amount=value;
+      const push=()=>{lines.push({text:part.trim(),amount,size,bold,style,step:size+7,space});part='';amount=''};
+      for(const word of left.split(/(\s+)/)){
+        if(part && measure.measureText(part+word).width>space)push();
+        for(const ch of word){
+          if(measure.measureText(part+ch).width>space)push();
+          part+=ch;
+        }
+      }
+      push();
+    }
+    const height=lines.reduce((n,l)=>n+l.step,18);
+    if(used && used+height>690){sheets.push([]);used=0}
+    sheets.at(-1).push({lines,height});
+    used+=height;
+  }
+  return sheets.map((blocks,index)=>{
+    const last=index===sheets.length-1;
+    const top=db.contact?119:102;
+    const height=top+blocks.reduce((n,b)=>n+b.height,0)+(last?145:42);
+    const canvas=document.createElement('canvas');
+    canvas.width=width*3;canvas.height=height*3;
+    const ctx=canvas.getContext('2d'),words=[];
+    ctx.scale(3,3);
+    function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
+    function label(t,x,y,size=13,bold=false,color=ink,align='left',max=324){
+      ctx.font=font(size,bold);ctx.fillStyle=color;ctx.textAlign=align;
+      ctx.fillText(t,x,y,max);words.push(t);
+    }
+    function fit(img,x,y,w,h){
+      const scale=Math.min(w/img.width,h/img.height),a=img.width*scale,b=img.height*scale;
+      ctx.drawImage(img,x+(w-a)/2,y+(h-b)/2,a,b);
+    }
+    rect(0,0,width,height,'white');rect(0,0,width,4,blue);
+    if(mark) {
+  ctx.save();
+
+  ctx.beginPath();
+  ctx.arc(margin + 23, 40, 23, 0, Math.PI * 2);
+  ctx.closePath();
+  ctx.clip();
+
+  fit(mark, margin, 17, 46, 46);
+
+  ctx.restore();
+}
+    else{rect(margin,17,46,46,ink);label(shopMark(),41,47,20,true,'white','center',38)}
+    label(db.shop,76,36,21,true,ink,'left',265);
+    label('SALES INVOICE   /   #'+s.id,76,56,12,true,blue);
+    if(db.contact)label(db.contact,margin,79,12,false,grey);
+    label(date(s.d)+'  ·  '+s.t+'  ·  Qatar',margin,top-16,12,false,grey);
+    label('QAR',right,top-16,12,true,blue,'right');
+    rect(margin,top-7,324,1.5,blue);
+    let y=top;
+    for(const block of blocks){
+      if(block.lines[0].style==='total')rect(9,y,342,block.height,'#e6f2fd');
+      y+=9;
+      for(const l of block.lines){
+        const color=l.style==='detail'?grey:l.style==='total'?blue:ink;
+        label(l.text,margin,y+l.size,l.size,l.bold,color,'left',l.space);
+        if(l.amount)label(l.amount,right,y+l.size,l.size,l.bold,color,'right',151);
+        y+=l.step;
+      }
+      y+=9;rect(margin,y,324,0.7,'#cbd5e0');
+    }
+    if(last){
+      label('Thank you for shopping with us.',margin,y+26,12,false,grey,'left',176);
+      label(db.shop,margin,y+47,14,true,ink,'left',172);
+      if(signature)fit(signature,202,y+8,139,50);
+      rect(200,y+62,142,1,ink);
+      label(db.signer||'Authorised signature',271,y+79,12,true,ink,'center',142);
+      if(db.signer)label('Authorised signature',271,y+94,11,false,grey,'center',142);
+    }
+    label('DESIGN PREVIEW',margin,height-16,10,true,grey);
+    label((index+1)+' / '+sheets.length,right,height-16,11,false,grey,'right');
+    return {canvas,w:226.77,h:226.77*height/width,description:words.join(' · ')};
+  });
+}
+
 
 function refund(id, i) {
   let s = sale(id),
@@ -1283,21 +1430,12 @@ function people() {
       metric('To pay · QAR', fmt(sum(db.buys, owed))),
     ) +
     '<div class="chips">' +
-    ['Customers', 'Suppliers', 'Payments']
+    ['Customers', 'Suppliers']
       .map((x) => btn(x, "group='" + x + "';render()", group === x ? 'active' : ''))
       .join('') +
     '</div>' +
     card(
-      group === 'Payments'
-        ? db.payments
-            .map((x) =>
-              line(
-                esc(x.name) + ' · ' + date(x.d) + ' · ' + x.method,
-                (x.sid ? '+' : '−') + money(x.amount),
-              ),
-            )
-            .join('') || empty('No later payments yet')
-        : head(c ? 'Customer invoices' : 'Supplier purchases') +
+      head(c ? 'Customer invoices' : 'Supplier purchases') +
             a
               .filter((x) => !c || x.name)
               .map((x) =>
@@ -1320,12 +1458,13 @@ function supplier(i) {
   modal(
     esc(b.name),
     '<div class="stack">' +
-      esc(b.label) +
+      esc(b.label) + line('Purchase ID',purchaseRef(i))+
+      (b.reference?line('Reference',esc(b.reference)):'')+line('Date',date(b.d))+
       line('Purchase', money(b.amount)) +
-      line('Initially paid', money(b.paid)) +
+      line('Initially paid · '+esc(b.method), money(b.paid)) +
       db.payments
         .filter((x) => x.bid === i)
-        .map((x) => line(date(x.d), money(x.amount)))
+        .map((x) => line(esc(joinDetails(date(x.d),x.method,x.reference)), money(x.amount)))
         .join('') +
       line('Outstanding', money(owed(b))) +
       (owed(b) ? btn('Pay supplier', 'payment(' + i + ',true)', 'primary') : '') +
@@ -1346,7 +1485,10 @@ function payment(i, b) {
         '">' +
         line('Outstanding', money(n)) +
         amt('Amount', 'amount', n / 100) +
-        sel('Method', 'method', methods),
+        sel('Method', 'method', methods)+
+        field('Payment reference','reference','','text','maxlength="80"')+
+        field('Notes','note','','text','maxlength="160"')+
+        field('Payment date','d',today(),'date','required min="'+(b?db.buys[i]:sale(i)).d+'" max="'+today()+'"'),
       'Record payment',
     ),
   );
@@ -1358,8 +1500,9 @@ function paySave(f) {
     x = b ? db.buys[i] : sale(i),
     amount = cents(f.amount);
   need(amount > 0 && amount <= (b ? owed(x) : due(x)), 'Check payment amount');
+  need(f.d>=x.d && f.d<=today(),'Check the payment date.');
   db.payments.unshift({
-    d: today(),
+    d:f.d,t:f.d===today()?time():'',reference:f.reference,note:f.note,
     [f.kind]: i,
     amount,
     name: x.name,
@@ -1376,7 +1519,7 @@ function more() {
     title('More') +
     '<div class="split">' +
     card(
-      menu('receipt', 'Sales & returns', 'Receipts, warranties and refunds', "navTo('history')") +
+      
         menu('report', 'Reports', 'Sales, profit and WhatsApp sharing', "navTo('reports')", 'green') +
         menu('expense', 'Expenses', 'Record shop costs', "navTo('expenses')", 'amber') +
         menu('expense', 'Cash drawer', 'Opening and closing balances', "navTo('cash')", 'purple'),
@@ -1457,6 +1600,7 @@ function settings() {
         esc(db.image) +
         '"><label>Optional shop logo<input type="file" accept="image/*" onchange="photoFile(this)"></label>' +
         btn('Remove logo', "setPhoto('')", 'link') +
+        signatureSettings() +
         qty('Financial year starts in month (1–12)', 'fy', db.fy || 1, 1, 12) +
         field('Owner name', 'owner', owner(), 'text', 'required maxlength="24"') +
         field(
@@ -1484,6 +1628,9 @@ function settingsSave(f) {
   need(f.shop.trim(), 'Enter a shop name');
   db.shop = f.shop.trim();
   db.image = f.photo;
+  db.signature = f.signature;
+  db.signer = f.signer.trim();
+  db.contact = f.contact.trim();
   db.fy = +f.fy;
   db.owner = f.owner.trim() || 'Owner';
   db.pin = f.pin;
@@ -1497,7 +1644,7 @@ function resetDemo() {
           ...seed(),
           products: [],
           sales: [],
-          expenses: [],
+          payments: [], expenses: [],
           refunds: [],
           buys: [],
         }
@@ -1509,44 +1656,151 @@ function resetDemo() {
 
 // Expenses and cash drawer
 
-function expenses() {
-  return (
-    '<div class="stack">' +
-    sub('Expenses') +
-    btn(icon('plus') + ' Add expense', 'expense()', 'primary') +
-    card(
-      db.expenses
-        .map((x) =>
-          line(esc(x.name) + '<small>' + date(x.d) + ' · ' + x.method + '</small>', money(x.amount)),
-        )
-        .join('<hr class="expense-divider">'),
-    ) +
-    '</div>'
-  );
+// Expenses and financial activity. All money stays in integer dirhams.
+const expenseTypes = ['Shop rent','Wi-Fi / internet','Electricity','Water','Phone bills',
+  'Staff salaries','Repairs and maintenance','Transport','Delivery','Shop supplies',
+  'Food and refreshments','Advertising','Bank fees','Licences','Other'];
+const expenseType = x => x.category || x.name || 'Other';
+const joinDetails = (...parts) => parts.filter(Boolean).join(' · ');
+const purchaseRef = i => 'P-' + String(i+1).padStart(4,'0');
+const decimal = n => (n/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+function expense(){
+  modal('Add expense',form('expenseSave',
+    sel('Expense type','category',expenseTypes,'Other')+
+    amt('Amount · QAR','amount')+
+    field('Description or billing month','name','','text','maxlength="120" placeholder="December shop rent"')+
+    field('Paid to','payee','','text','maxlength="100" placeholder="Landlord, provider or employee"')+
+    field('Bill or payment reference','reference','','text','maxlength="80"')+
+    sel('Paid by','method',methods)+
+    field('Date','d',today(),'date','required max="'+today()+'"')+
+    field('Notes','note','','text','maxlength="200"'),'Record expense'));
 }
-
-function expense() {
-  modal(
-    'Add expense',
-    form(
-      'expenseSave',
-      field('Description', 'name', '', 'text', 'required placeholder="Rent, delivery, utilities…"') +
-        amt('Amount · QAR', 'amount') +
-        sel('Paid by', 'method', methods) +
-        field('Date', 'd', today(), 'date', 'required max="' + today() + '"'),
-      'Record expense',
-    ),
-  );
-}
-
-function expenseSave(f) {
-  need(cents(f.amount) > 0 && f.name.trim(), 'Enter description and amount');
-  db.expenses.unshift({
-    ...f,
-    amount: cents(f.amount),
-  });
+function expenseSave(f){
+  const amount=cents(f.amount);
+  need(Number.isSafeInteger(amount)&&amount>0,'Enter an amount above zero.');
+  need(f.category!=='Other'||f.name.trim(),'Describe the expense.');
+  db.expenses.unshift({...f,name:f.name.trim()||f.category,amount,t:f.d===today()?time():''});
+  query='';
   save('Expense recorded');
 }
+// Each source record appears once. Transfers against old invoices stay separate from revenue.
+function activities(){
+  const rows=[];
+  for(const s of db.sales){
+    const products=s.lines.flatMap(x=>[x,product(x.id)||{}]);
+    rows.push({kind:'Sales',type:'Sale',icon:'flight',tone:'in',d:s.d,t:s.t,n:s.total,
+      cost:sum(s.lines,x=>x.cost*x.q),title:'Sold · '+s.lines[0].name+(s.lines.length>1?' +'+(s.lines.length-1):''),
+      subtitle:buyer(s),ref:'#'+s.id,method:s.method,action:'receipt('+s.id+')',
+      status:due(s)?'Due '+fmt(due(s)):s.lines.every(x=>x.returned===x.q)?'Returned':s.lines.some(x=>x.returned)?'Part returned':'Paid',
+      ids:s.lines.flatMap(identifiers).filter(x=>x.startsWith('IMEI')),
+      search:[s.tel,...products.flatMap(x=>[x.name,x.code,x.cat,x.brand,x.modelNo,x.sku,x.storage,x.shade,...identifiers(x)])],
+      lines:[buyer(s)+'  /  #'+s.id,...s.lines.flatMap(x=>[x.name+' × '+x.q+(s.lines.length>1?'   ·   '+decimal(x.net):''),...identifiers(x)]),
+        ...(s.paid!==s.total?['Paid at sale '+decimal(s.paid)]:[]),...(s.discount?['Discount included '+decimal(s.discount)]:[]),
+        ...(s.trade?['Trade-in '+(s.incoming?.name||'')+'   ·   '+decimal(s.trade)]:[]),
+        ...(s.total-s.paid-s.trade?['Credit at sale '+decimal(s.total-s.paid-s.trade)]:[])],source:s});
+  }
+  db.refunds.forEach((r,i)=>{
+    const s=sale(r.sid),x=s?.lines[r.i];
+    rows.push({kind:'Returns',type:'Return',icon:'flight',tone:'out',d:r.d,t:r.t,n:-r.amount,cost:-r.cost,
+      title:'Return · '+r.name,subtitle:s?buyer(s):'Customer',ref:'#'+r.sid,method:r.method,
+      action:'returnInfo('+i+')',status:'Returned',ids:x?identifiers(x):[],search:[s?.tel,x?.code,x?.modelNo,x?.sku],
+      lines:[(s?buyer(s):'Customer')+'  /  #'+r.sid,r.name+' × '+r.q,...(x?identifiers(x):[]),
+        joinDetails(r.reason,r.action),...(r.credit?['Refund '+decimal(r.amount-r.credit)+'   ·   Credit reduced '+decimal(r.credit)]:[])],source:r});
+  });
+  db.expenses.forEach((x,i)=>{
+    const details=[x.name!==expenseType(x)?x.name:'',x.payee?'Paid to '+x.payee:'',
+      x.reference?'Ref '+x.reference:'',x.note].filter(Boolean);
+    rows.push({kind:'Expenses',type:'Expense',icon:'expense',tone:'spent',d:x.d,t:x.t,n:-x.amount,
+      title:expenseType(x),subtitle:details.join(' · '),ref:x.method,method:x.method,status:'Expense',
+      action:'activityDetail("Expenses",'+i+')',index:i,lines:[expenseType(x),...details],source:x});
+  });
+  db.buys.forEach((x,i)=>{
+    rows.push({kind:'Suppliers',type:'Purchase',icon:'box',tone:'purchase',d:x.d,t:x.t,n:x.amount,
+      title:x.name,subtitle:x.label,ref:purchaseRef(i),method:x.method,status:owed(x)?'Due '+fmt(owed(x)):'Paid',
+      action:'supplier('+i+')',search:[x.tel],lines:[x.name+'  /  '+purchaseRef(i),x.label,
+        x.reference?'Supplier reference '+x.reference:'','Paid on purchase '+decimal(x.paid)+'   ·   Credit '+decimal(x.amount-x.paid)].filter(Boolean),source:x});
+  });
+  db.payments.forEach((x,i)=>{
+    const received=x.sid!=null, bill=received?sale(x.sid):db.buys[x.bid];
+    const ref=received?'#'+x.sid:purchaseRef(x.bid);
+    const type=received?'Due received':'Supplier paid';
+    rows.push({kind:'Dues',type,icon:'swap',tone:received?'in':'spent',d:x.d,t:x.t,n:received?x.amount:-x.amount,
+      title:x.name||bill?.name||type,subtitle:joinDetails(type,x.method,x.reference),ref,method:x.method,
+      status:received?'Collected':'Paid out',action:'activityDetail("Dues",'+i+')',index:i,search:[bill?.tel],
+      lines:[(x.name||bill?.name||type)+'  /  '+ref,received?bill?.lines.map(l=>l.name).join(', '):bill?.label,
+        x.reference?'Ref '+x.reference:'',x.note].filter(Boolean),source:x});
+  });
+  for(const [d,x] of Object.entries(db.cash)){
+    rows.push({kind:'Drawer',type:'Drawer',icon:'book',tone:'purchase',d,t:'',n:null,
+      title:'Cash drawer',subtitle:x.count===''?'Opening recorded':'Closing count',ref:'Cash',method:'Cash',status:'',
+      action:"navTo('cash')",lines:['Opening '+decimal(cents(x.opening)),x.count===''?'No closing count':
+        'Counted '+decimal(cents(x.count))+'   ·   Difference at count '+decimal(x.diff)],source:x});
+  }
+  return rows.sort((a,b)=>(b.d+(b.t||'')).localeCompare(a.d+(a.t||'')));
+}
+function activityDetail(kind,index){
+  const row=activities().find(x=>x.kind===kind&&x.index===index);
+  const p=row.source;
+  modal(row.type,'<div class="stack">'+line('Amount',money(Math.abs(row.n)))+
+    line('Recorded',joinDetails(date(row.d),row.t))+line('Method',esc(row.method))+
+    row.lines.map(v=>'<div class="recordLine">'+esc(v)+'</div>').join('')+
+    (kind==='Dues'?btn('Open linked record',p.sid!=null?'receipt('+p.sid+')':'supplier('+p.bid+')','outline'):'')+'</div>');
+}
+function figures(rows){
+  let sales=0,returns=0,cost=0,expenses=0,collected=0,paid=0,purchases=0,initial=0,received=0,refunds=0,count=0;
+  for(const x of rows){
+    switch(x.kind){
+      case 'Sales':sales+=x.n;cost+=x.cost;received+=x.source.paid;count++;break;
+      case 'Returns':returns-=x.n;cost+=x.cost;refunds+=x.source.amount-x.source.credit;break;
+      case 'Expenses':expenses-=x.n;break;
+      case 'Dues':if(x.n>0)collected+=x.n;else paid-=x.n;break;
+      case 'Suppliers':purchases+=x.n;initial+=x.source.paid;break;
+    }
+  }
+  const net=sales-returns,gross=net-cost,profit=gross-expenses;
+  return {sales,returns,cost,expenses,collected,paid,purchases,initial,received,refunds,count,net,gross,profit,
+    flow:received+collected-refunds-expenses-initial-paid};
+}
+function groupDays(rows){
+  const map=new Map();
+  for(const x of rows){
+    if(!map.has(x.d))map.set(x.d,[]);
+    map.get(x.d).push(x);
+  }
+  return [...map].map(([d,entries])=>({d,entries,...figures(entries)}));
+}
+function activityHTML(tab,search){
+  let html='';
+  const words=search.trim().toLowerCase().split(/\s+/);
+  for(const day of groupDays(activities())){
+    const matches=day.entries.filter(x=>{
+      if(tab!=='All'&&tab!==x.kind&&!(tab==='Suppliers'&&x.kind==='Dues'&&x.n<0))return false;
+      const text=[x.d,date(x.d),x.title,x.type,x.ref,x.method,x.subtitle,...x.lines,...(x.search||[])].join(' ').toLowerCase();
+      return words.every(w=>text.includes(w));
+    });
+    if(!matches.length)continue;
+    const totals=tab==='Expenses'?['Expenses '+money(day.expenses)]:
+      tab==='Returns'?['Returns '+money(day.returns)]:
+      tab==='Dues'?['Received '+money(day.collected),'Paid '+money(day.paid)]:
+      tab==='Suppliers'?['Purchases '+money(day.purchases),'Paid '+money(day.initial+day.paid)]:
+      ['Sales '+money(day.sales),...(day.returns?['Net sales '+money(day.net)]:[]),
+       ...(tab==='All'?['Expenses '+money(day.expenses),'Profit '+money(day.profit)]:[])];
+    html+='<h3 class="dayLabel">'+date(day.d,{day:'2-digit',month:'long',year:'numeric'})+
+      '<span class="dailyTotal">'+totals[0]+totals.slice(1).map(v=>'<small>'+v+'</small>').join('')+'</span></h3><section class="card ledger">';
+    for(const x of matches){
+      html+=btn('<span class="flight">'+icon(x.icon)+'</span><span><b>'+esc(x.title)+'</b>'+
+        (x.ids||[]).map(v=>'<small class="imeiLine">'+esc(v)+'</small>').join('')+
+        (x.subtitle?'<small>'+esc(x.subtitle)+'</small>':'')+
+        '<small>'+esc(joinDetails(x.t,x.ref))+'</small></span><span class="value">'+
+        (x.n===null?'':(x.n<0?'−':x.kind==='Suppliers'?'':'+')+money(Math.abs(x.n)))+
+        '<small>'+esc(tab==='Expenses'?'':x.status)+'</small></span>',x.action,'movement '+x.tone);
+    }
+    html+='</section>';
+  }
+  return html||empty('No matching records.');
+}
+function historyRows(){return journalTab==='Outstanding'?outstandingRows():activityHTML(journalTab,query)}
+
 
 function movement() {
   let cash = (x) => x.d === today() && x.method === 'Cash';
@@ -1689,38 +1943,9 @@ function reports() {
   );
 }
 
-function reportModal() {
-  modal(
-    'Share report',
-    '<section class="receipt">' +
-      reportBody() +
-      '</section><div class="stack noPrint space">' +
-      btn('Share text · choose WhatsApp', 'shareText()', 'primary') +
-      btn('Print / Save PDF', 'window.print()', 'outline') +
-      '<small>Review the figures and choose a recipient. Nothing is sent automatically.</small></div>',
-  );
+function reportModal(){
+  run(()=>statementPreview({start:from,end:to,scope:'Full records'}));
 }
-async function shareText() {
-  let copy = dlg.querySelector('.receipt').cloneNode(true);
-  copy.querySelectorAll('button').forEach((x) => x.remove());
-  copy.querySelectorAll('.line').forEach((x) => x.firstChild.after('  '));
-  copy.classList.add('share-copy');
-  dlg.append(copy);
-  let text = copy.innerText;
-  copy.remove();
-  try {
-    if (navigator.share)
-      return await navigator.share({
-        text,
-      });
-    await navigator.clipboard.writeText(text);
-    toast('Copied. Paste into WhatsApp.');
-  } catch (e) {
-    if (e.name !== 'AbortError')
-      modal('Copy into WhatsApp', '<textarea rows="12" readonly>' + esc(text) + '</textarea>');
-  }
-}
-
 // One camera session for the whole box. Keep the original form, including unsaved inputs.
 let boxScan;
 const scanFields = {
@@ -2026,18 +2251,23 @@ const shortcuts = [
   ['expense', 'Expense', 'expense()'],
   ['book', 'Cash book', 'cashBook()', '#ffba43', '#ff9000'],
   ['lock', 'Close day', "navTo('cash')", '#8c83ee', '#5241e7'],
-  ['undo', 'Return', "navTo('history')", '#ff847b', '#ff2719'],
+  ['undo', 'Return', "openHistory('Sales')", '#ff847b', '#ff2719'],
   ['swap', 'Trade-in', "navTo('sell');tradeIn()", '#a3a3ac', '#6e6e78'],
 ];
 const alerts = () => db.products.filter(low);
 
+// Current inventory at recorded unit cost, independent of the sales date range.
+function stockValue(){
+  return sum(db.products, p => p.q * p.cost);
+}
 function topBar() {
-  let count = alerts().length;
+  let count = alerts().length+pendingMonths().length;
   return (
     '<div class="shop">' +
     brandImage() +
-    esc(db.shop) +
-    '</div><div class="tools">' +
+    '<div class="shopIdentity">'+esc(db.shop)+
+    (page==='home'?btn('Stock value at cost <b>'+money(stockValue())+'</b>',"navTo('box')",'stockWorth'):'')+
+    '</div></div><div class="tools">' +
     btn(icon('find'), "navTo('box');$('input[type=search]').focus()", '', 'Search stock') +
     btn(
       icon('refresh'),
@@ -2071,8 +2301,8 @@ function profile() {
 
 function alertBox() {
   modal(
-    'Stock alerts',
-    alerts()
+    'Notifications',
+    reminderMenu()+alerts()
       .map((p) =>
         menu(
           'box',
@@ -2114,21 +2344,8 @@ function purchases() {
     title('Purchase', btn(icon('plus') + ' Receive', 'stock()', 'primary')) +
     grid(btn('Buy a phone', 'stock()', 'outline'), btn('Add goods', "stock('goods')", 'outline')) +
     btn('Restock an existing accessory', "navTo('box');setFilter('Accessories')", 'outline') +
-    card(
-      head('Purchase history', btn('Supplier dues', "group='Suppliers';navTo('people')", 'link')) +
-        db.buys
-          .map((x, i) =>
-            item(
-              tile('box'),
-              esc(x.label),
-              esc(x.name) + ' · ' + date(x.d),
-              money(x.amount) + '<small>' + money(owed(x)) + ' due</small>',
-              'supplier(' + i + ')',
-            ),
-          )
-          .reverse()
-          .join(''),
-    ) +
+    btn('Purchase history and payments',"openHistory('Suppliers')",'outline')+
+    btn('Supplier balances',"group='Suppliers';navTo('people')",'outline')+
     '</div>'
   );
 }
@@ -2180,7 +2397,7 @@ function saveFavorites(f) {
   save('Favorites updated', false);
 }
 const blocks = [
-  'Counter now',
+  'Monthly summary',
   'Activity cards',
   'Quick actions',
   'Stock alerts',
@@ -2328,7 +2545,7 @@ function cashBook() {
       '<small>The drawer uses today’s opening amount and cash transactions. Bank shows net recorded movements from a zero opening balance.</small>' +
       btn('Count cash / close day', "navTo('cash')", 'primary') +
       btn('Expenses', "navTo('expenses')", 'outline') +
-      btn('Payment history', "group='Payments';navTo('people')", 'outline') +
+      btn('Payment history', "openHistory('Dues')", 'outline') +
       '</div>',
   );
 }
@@ -2361,7 +2578,7 @@ function home() {
       action,
       'cell ' + cl,
     );
-  let dot = (c) => '<i class="dot" style="background:' + c + '"></i>';
+
   let history = "navTo('history')",
     report = 'openPeriodReport()',
     cash = 'cashBook()',
@@ -2379,7 +2596,7 @@ function home() {
       history,
     ) +
     '</div>' +
-    btn(bills + ' ›', history, 'bills') +
+    btn(bills + ' ›', "openHistory('Sales')", 'bills') +
     '</div>' +
     weekChart() +
     '<div class="trio">' +
@@ -2387,38 +2604,15 @@ function home() {
     btn('<small>Expenses ›</small><b>' + fmt(z.expenses) + '</b>', "navTo('expenses')") +
     btn('<small>Phones in stock ›</small><b>' + phones + '</b>', "navTo('box');setFilter('Phones')") +
     '</div></section>';
-  const matches = (cash) => (x) => (x.method === 'Cash') === cash;
-  const paid = (cash) =>
-    sum(s.filter(matches(cash)), (x) => x.paid) +
-    sum(
-      db.payments.filter((x) => x.sid && inRange(x) && matches(cash)(x)),
-      (x) => x.amount,
-    ) -
-    sum(r.filter(matches(cash)), (x) => x.amount - x.credit);
-  let counter =
-    '<section class="card counter">' +
-    head(
-      'Counter now',
-      '<small>' +
-        (rangeName === 'Choose dates' ? date(start) + ' – ' + date(end) : rangeName) +
-        '</small>',
-    ) +
-    '<div class="grid">' +
-    cell('Net sales', money(z.sales), bills, history, 'highlight') +
-    cell(dot('#22c468') + 'Cash', money(paid(true)), '', cash) +
-    cell(dot('#128cee') + 'Card / transfer', money(paid(false)), '', cash) +
-    cell(dot('#eea318') + 'On credit', money(sum(s, due)), '', "group='Customers';navTo('people')") +
-    cell('Expenses', fmt(z.expenses), '', "navTo('expenses')") +
-    cell('Returns', fmt(sum(r, (x) => x.amount)), '', history) +
-    '</div>' +
+  const counter=monthlyCard();
+  const drawer=
     '<div class="drawer"><div><small>Cash in drawer<br>should be</small><b>' +
     money(cashNow) +
     '</b></div><div><small>Bank now</small><b>' +
     money(bankNow) +
     '</b></div>' +
     btn('Close day', "navTo('cash')", 'primary') +
-    '</div>' +
-    '</section>';
+    '</div>';
   let mini =
     '<div class="trio mini-grid">' +
     cell(
@@ -2432,8 +2626,8 @@ function home() {
       rangeName,
       history,
     ) +
-    cell('Returns', r.length, r.length ? rangeName : 'none', history) +
-    cell('Discounts given', fmt(sum(s, (x) => x.discount)), rangeName, history) +
+
+    cell('Other items sold',sum(s,x=>sum(x.lines.filter(l=>!l.phone),l=>l.q)),rangeName,history)+
     cell('Purchases', db.buys.filter(inRange).length, rangeName, "navTo('purchases')") +
     '</div>';
   let actions =
@@ -2450,7 +2644,7 @@ function home() {
         .map(([n, q]) => line(esc(n), q + ' sold'))
         .join('') || '<small>Nothing sold yet</small>'),
   );
-  let count = alerts().length;
+  let count = alerts().length+pendingMonths().length;
   return (
     '<div class="dash">' +
     rangeControls() +
@@ -2458,7 +2652,7 @@ function home() {
     btn(icon('gear') + ' Customize', 'customize()') +
     '</div><div class="home-grid"><div class="column">' +
     hero +
-    show(0, counter) +
+    show(0, counter) + drawer +
     '</div><div class="column">' +
     show(1, mini) +
     show(2, actions) +
@@ -2819,16 +3013,16 @@ function detail(id) {
 paths.hamburger = 'M4 6h16M4 12h16M4 18h16';
 paths.exportFile = 'M12 3v12m-5-5 5 5 5-5M4 15v6h16v-6';
 paths.flight = 'M7 5l14 7-14 7 3-7zM10 12h11M2 8h2M1 12h5M2 16h2';
-const brandImage = () => (db.image ? '<img class="brandImg" alt="" src="' + esc(db.image) + '">' : '');
 function shopMenu() {
   modal(
     'Menu',
     menu(
       'receipt',
       'Transaction history',
-      'Sales, returns and statements',
-      "journalTab='All';navTo('history')",
+      'Sales, expenses, dues and statements',
+      "openHistory('All')",
     ) +
+      menu('clock','Monthly summaries','Share a monthly image or revisit a past month','monthArchive()')+
       menu('heart', 'Favorites', 'Pinned actions and products', "navTo('favorites')") +
       menu('more', 'More', 'Reports, expenses and shop tools', "navTo('more')") +
       menu('refresh','Update app','Version '+appVersion,'updatePanel()')+
@@ -2837,105 +3031,22 @@ function shopMenu() {
   );
 }
 let journalTab = 'All';
-function historyPage() {
-  return (
-    '<div class="stack"><div class="journalTools">' +
-    btn('‹', "navTo('home')", 'outline', 'Back home') +
-    '<input type="search" aria-label="Search transactions" placeholder="Item, IMEI, customer or bill" oninput="query=this.value;results()">' +
-    btn(icon('exportFile'), 'statement()', 'outline', 'Download statement') +
-    '</div><h1>Transaction history</h1><div class="chips">' +
-    ['All', 'Sales', 'Returns']
-      .map((v) => btn(v, "journalTab='" + v + "';render()", journalTab === v ? 'active' : ''))
-      .join('') +
-    '</div><small>Open a sale to view its receipt or return an item.</small><div id="results"></div></div>'
-  );
-}
-function journal() {
-  const rows = db.sales.map((s) => ({ s, d: s.d, t: s.t, n: s.total, items: s.lines }));
-  db.refunds.forEach((r, i) => {
-    const s = sale(r.sid);
-    if (s) rows.unshift({ s, r, i, d: r.d, t: r.t || '', n: -r.amount, items: [s.lines[r.i]] });
-  });
-  return rows.sort((a, b) => (b.d + b.t).localeCompare(a.d + a.t));
-}
-const buyer = (s) => s.name || 'Walk-in';
-function historyRows() {
-  let last = '',
-    out = '';
-  for (const { s, r, i, d, t, n, items } of journal()) {
-    if (journalTab !== 'All' && journalTab !== (r ? 'Returns' : 'Sales')) continue;
-    const terms = [
-      '#' + s.id,
-      s.name,
-      s.tel,
-      ...items.flatMap((x) =>
-        [x, product(x.id) || {}].flatMap((p) => [
-          p.name,
-          p.imei,
-          p.imei2,
-          p.serial,
-          p.code,
-          p.cat,
-          p.brand,
-          p.modelNo,
-          p.sku,
-          p.storage,
-          p.shade,
-        ]),
-      ),
-    ]
-      .join(' ')
-      .toLowerCase();
-    if (
-      !query
-        .trim()
-        .toLowerCase()
-        .split(/\s+/)
-        .every((q) => terms.includes(q))
-    )
-      continue;
-    if (last !== d) {
-      out +=
-        (last ? '</section>' : '') +
-        '<h3 class="dayLabel">' +
-        date(d, { day: '2-digit', month: 'long', year: 'numeric' }) +
-        '</h3><section class="card ledger">';
-      last = d;
-    }
-    const status = r
-      ? 'Returned'
-      : s.lines.every((x) => x.returned === x.q)
-        ? 'Fully returned'
-        : due(s)
-          ? 'Due ' + fmt(due(s))
-          : s.lines.some((x) => x.returned)
-            ? 'Part returned'
-            : 'Paid';
-    out += btn(
-      '<span class="flight">' +
-        icon('flight') +
-        '</span><span><b>' +
-        (r ? 'Return' : 'Sold') +
-        ' · ' +
-        esc(items[0].name) +
-        (items.length > 1 ? ' +' + (items.length - 1) : '') +
-        '</b><small>' +
-        esc(buyer(s)) +
-        '</small><small>' +
-        t +
-        ' · #' +
-        s.id +
-        '</small></span><span class="value">' +
-        (r ? '−' : '+') +
-        money(Math.abs(n)) +
-        '<small>' +
-        status +
-        '</small></span>',
-      r ? 'returnInfo(' + i + ')' : 'receipt(' + s.id + ')',
-      'movement ' + (r ? 'out' : ''),
-    );
-  }
-  return out ? out + '</section>' : empty('No matching transactions.');
+const buyer=s=>s.name||'Walk-in';
+function historyPage(){
+  const outstanding=journalTab==='Outstanding';
+  const duesTab=outstanding||journalTab==='Dues';
+  const toggle=duesTab?'<div class="grid balanceTabs">'+
+    btn('Remaining dues',"openHistory('Outstanding')",outstanding?'primary':'outline')+
+    btn('Payment history',"openHistory('Dues')",outstanding?'outline':'primary')+'</div>':'';
+  return '<div class="stack"><div class="journalTools">'+
+    btn(icon('back'),"navTo('home')",'outline','Back home')+
+    '<input type="search" aria-label="Search transactions" placeholder="'+(outstanding?'Customer, phone or invoice':'Search records or IMEI')+'"  oninput="query=this.value;results()">'+
+    (outstanding?btn(icon('exportFile'),'duesDocument()','outline','Export remaining dues'):btn(icon('exportFile'),'statement()','outline','Download statement'))+
+    '</div><h1>Transaction history</h1><div class="journalTabs">'+
+    ['All','Sales','Returns','Expenses','Dues','Suppliers'].map(v=>btn(v,"openHistory('"+v+"')",(journalTab===v||(v==='Dues'&&outstanding))?'active':'outline')).join('')+
+    '</div>'+toggle+(journalTab==='Expenses'?btn(icon('plus')+' Add expense','expense()','primary'):'')+
+    '<small>'+({Outstanding:'Open an invoice to collect payment. Only unpaid customer balances are shown.',Dues:'Later payments received from customers or paid to suppliers.',Suppliers:'Purchases and supplier payments. Paid includes the initial payment.',Sales:'Open an invoice to view its receipt or return an item.',Returns:'Open a return to check its refund and stock adjustment.',Expenses:'Open an expense for its bill, payee and payment details.',All:'Open a record for details. Daily totals include the full day.'})[journalTab]+
+    '</small><div id="results"></div></div>';
 }
 function returnInfo(i) {
   const r = db.refunds[i];
@@ -2954,15 +3065,16 @@ function returnInfo(i) {
 }
 
 // Date ranges use the Qatar shop date. Financial years default to January.
-function statement() {
+function statement(choice={}) {
   modal(
-    'E-Statement',
+    'Shop statement',
     form(
       'statementPreview',
-      '<p>Include all sales and returns between these dates.</p>' +
+      sel('What to include','scope',['Full records','Family summary'],choice.scope||'Full records')+
+      '<small>Full records include names, supplier details and payments. Family summary includes totals only. Both cover the entire date range.</small>' +
         grid(
-          field('Start date', 'start', day(-6), 'date', 'required'),
-          field('End date', 'end', today(), 'date', 'required'),
+          field('Start date', 'start', choice.start||day(-6), 'date', 'required'),
+          field('End date', 'end', choice.end||today(), 'date', 'required'),
         ) +
         '<div class="presets">' +
         [
@@ -2996,7 +3108,7 @@ function chooseDates(i, el) {
     [first(y - 1, 1), shift(first(y, 1), -1)],
     [first(fy, f), d],
     [first(fy - 1, f), shift(first(fy, f), -1)],
-    [journal().at(-1)?.d || d, d],
+    [activities().at(-1)?.d || d, d],
   ][i];
   dlg.querySelector('[name=start]').value = a;
   dlg.querySelector('[name=end]').value = b;
@@ -3004,101 +3116,361 @@ function chooseDates(i, el) {
   el.form.oninput = () => el.classList.remove('chosen');
 }
 let reportFile;
-function statementPreview({ start, end }) {
-  need(start <= end, 'Choose an end date on or after the start date.');
-  const rows = journal().filter((x) => x.d >= start && x.d <= end);
-  need(rows.length, 'No transactions in this period. Try another date range.');
-  const totals = [
-    ['Sales', sum(rows, (x) => (x.r ? 0 : x.n))],
-    ['Returns', sum(rows, (x) => (x.r ? -x.n : 0))],
-    ['Net sales', sum(rows, (x) => x.n)],
-  ];
-  const period = date(start) + ' – ' + date(end);
-  const lines = [
-    period + '  /  Qatar',
-    ...totals.map(([k, v]) => k + '    ' + money(v)),
-    '',
-    'Transactions · ' + rows.length,
-  ];
-  for (const { s, r, n, d, t, items } of rows) {
-    lines.push(
-      d + ' ' + t + '   #' + s.id + '   ' + (r ? 'RETURN' : 'SALE') + '   ' + money(n),
-      buyer(s) +
-        ' · ' +
-        items.map((x) => x.name + ' × ' + (r ? r.q : x.q) + (x.imei ? ' · ' + x.imei : '')).join(', '),
-      r
-        ? 'Refund ' +
-            money(r.amount - r.credit) +
-            ' via ' +
-            r.method +
-            ' · Due reduced ' +
-            money(r.credit)
-        : s.method,
-      '',
-    );
+// Reconstruct balances at the selected end date, ignoring later payments.
+function accountsAt(start,end){
+  const accounts=new Map();
+  function post(side,ref,name,d,added,paid,credit=0){
+    if(d>end)return;
+    const key=side+ref;
+    const a=accounts.get(key)||{side,ref,name,opening:0,added:0,paid:0,credit:0,closing:0};
+    const delta=added-paid-credit;
+    if(d<start)a.opening+=delta;
+    else {a.added+=added;a.paid+=paid;a.credit+=credit}
+    a.closing+=delta;
+    accounts.set(key,a);
   }
-  reportFile = makePDF('Statement-' + start + '-' + end, 'Transaction statement', lines, false);
-  modal(
-    'Statement ready',
-    '<div class="stack"><b>' +
-      period +
-      '</b><small>' +
-      rows.length +
-      ' transactions · Includes credit sales</small>' +
-      totals.map(([k, v]) => line(k, money(v))).join('') +
-      btn('Download PDF', 'downloadPDF(reportFile)', 'primary') +
-      btn('Share PDF on WhatsApp', 'sharePDF(reportFile)', 'wa') +
-      '<small>Choose WhatsApp and the recipient in your phone’s share menu. If file sharing is unavailable, attach the downloaded PDF manually.</small>' +
-      btn('Change dates', 'statement()', 'outline') +
-      '</div>',
-  );
+  for(const s of db.sales)post('Customer','#'+s.id,buyer(s),s.d,s.total-s.paid-s.trade,0);
+  db.buys.forEach((b,i)=>post('Supplier',purchaseRef(i),b.name,b.d,b.amount-b.paid,0));
+  for(const p of db.payments){
+    if(p.sid!=null)post('Customer','#'+p.sid,p.name,p.d,0,p.amount);
+    else post('Supplier',purchaseRef(p.bid),p.name,p.d,0,p.amount);
+  }
+  for(const r of db.refunds)post('Customer','#'+r.sid,'',r.d,0,0,r.credit);
+  return [...accounts.values()].filter(a=>a.opening||a.added||a.paid||a.credit);
 }
-function slipActions(s) {
-  return (
-    btn('Save receipt PDF', 'downloadPDF(slipFile)', 'primary') +
-    btn('Send on WhatsApp', 'askNumber(' + s.id + ')', 'wa') +
-    btn(icon('print') + ' Print receipt', 'window.print()', 'outline') +
-    '<small>Choose an available printer in the system print dialog.</small></div>'
-  );
+function buildReport(start,end){
+  need(start&&end&&start<=end,'Check the selected dates.');
+  const rows=activities().filter(x=>x.d>=start&&x.d<=end);
+  const accounts=accountsAt(start,end);
+  need(rows.length||accounts.length,'No records or outstanding balances in that period.');
+  const balance=side=>sum(accounts.filter(a=>a.side===side),a=>a.closing);
+  return {start,end,period:date(start)+' – '+date(end),rows,accounts,days:groupDays(rows),
+    customer:balance('Customer'),supplier:balance('Supplier'),...figures(rows)};
 }
-let slipText, slipFile;
-function prepareSlip(id) {
-  const copy = dlg.querySelector('.receipt').cloneNode(true);
-  copy.querySelectorAll('button').forEach((b) => b.remove());
-  copy.querySelectorAll('.line b').forEach((b) => b.prepend(' — '));
-  copy.classList.add('copySlip');
-  dlg.append(copy);
-  slipText = copy.innerText.trim().replace(/ *— +QAR/g, ' — QAR');
-  copy.remove();
-  slipFile = makePDF('Receipt-' + id, 'Receipt #' + id, slipText.split('\n').slice(1), true);
+
+// A single layout drives the preview, the compact text PDF and the Unicode fallback.
+function statementLayout(r,brief){
+  const navy='#122947',ink='#10253e',muted='#455d75',blue='#125aa1',green='#00694e',
+    red='#a32e36',purple='#594199',white='#ffffff',pale='#eff4fa',rule='#cdd9e5';
+  const sign=n=>n<0?red:green;
+  const measure=document.createElement('canvas').getContext('2d');
+  const pages=[];
+  let ops,y;
+  const box=(x,y,w,h,color)=>ops.push({x,y,w,h,color});
+  function text(v,x,y,size=11,color=ink,bold=false,max=531,right=false){
+    measure.font=(bold?'bold ':'')+size+'px Arial';
+    const str=String(v),width=measure.measureText(str).width;
+    const scale=Math.min(1,max/Math.max(1,width));
+    ops.push({str,x:right?x-width*scale:x,y,size,color,bold,scale});
+  }
+  function wrap(v,max,size=11,bold=false){
+    measure.font=(bold?'bold ':'')+size+'px Arial';
+    const lines=[];let line='';
+    for(const word of String(v).split(/(\s+)/)){
+      if(line&&measure.measureText(line+word).width>max){lines.push(line.trim());line=''}
+      for(const ch of word){
+        if(measure.measureText(line+ch).width>max){lines.push(line.trim());line=''}
+        line+=ch;
+      }
+    }
+    if(line.trim())lines.push(line.trim());
+    return lines;
+  }
+  function page(title){
+    ops=[];pages.push(ops);
+    box(0,0,595,842,white);box(0,0,595,78,navy);box(0,76,595,3,'#16b5a2');
+    box(31,17,43,43,white);text(shopMark(),40,44,17,navy,true,26);
+    text(db.shop,87,34,18,white,true,275);
+    text(title,87,55,12,'#c9e5ff',false,265);
+    text(r.period,563,34,12,white,true,197,true);
+    text('QATAR   /   QAR',563,54,10,'#c9e5ff',true,180,true);
+    y=101;
+  }
+  function heading(title){text(title,32,y+12,15,navy,true);y+=25}
+  function cards(items){
+    items.forEach(([label,n,c,bg],i)=>{
+      const x=32+180*i;
+      box(x,y,171,62,bg);box(x,y,3,62,c);
+      text(label,x+12,y+20,10,c,true,149);
+      text(decimal(n),x+12,y+46,20,c,true,148);
+    });y+=79;
+  }
+  function pair(x,title,values){
+    text(title,x,y,13,navy,true);
+    values.forEach(([label,n],i)=>{
+      const yy=y+10+i*24;
+      box(x,yy,255,24,i===values.length-1?pale:white);
+      box(x,yy+23,255,0.6,rule);
+      text(label,x+7,yy+16,10.5,ink,false,149);
+      text(decimal(n),x+248,yy+16,11,n<0?red:ink,true,94,true);
+    });
+  }
+  const columns=[32,135,224,302,386,477,563];
+  function table(values,header=false,total=false,alt=false,profit=false){
+    box(32,y,531,25,header?navy:total?'#dceafa':alt?pale:white);
+    values.forEach((v,i)=>text(v,i?columns[i+1]-7:39,y+17,header?10:11,
+      header?white:profit&&i===5?(String(v).startsWith('-')?red:green):ink,
+      header||total||i===5,columns[i+1]-columns[i]-14,i>0));
+    y+=25;
+  }
+  page(brief?'Family summary':'Business statement');
+  cards([['SALES AFTER DISCOUNTS',r.sales,blue,'#e4f0ff'],['SHOP EXPENSES',r.expenses,red,'#ffeded'],
+    ['NET PROFIT',r.profit,sign(r.profit),r.profit<0?'#ffeded':'#dff6ec']]);
+  pair(32,'Profit calculation',[['Returns',-r.returns],['Net sales',r.net],['Cost of goods sold',-r.cost],
+    ['Gross profit',r.gross],['Shop expenses',-r.expenses],['Net profit',r.profit]]);
+  pair(308,'Money received and paid',[['Received at sale',r.received],['Customer dues received',r.collected],
+    ['Refunds paid',-r.refunds],['Suppliers paid¹',-r.initial-r.paid],['Shop expenses',-r.expenses],['Net movement',r.flow]]);
+  y+=174;
+  text('¹ Includes '+decimal(r.initial)+' paid on purchase and '+decimal(r.paid)+' paid against supplier dues.',32,y,10,muted);
+  y+=14;text('Debt payments affect money movement. Profit includes stock costs when goods are sold.',32,y,10,muted);
+  y+=18;
+  box(32,y,531,41,pale);
+  text('Balances at '+date(r.end),42,y+25,10.5,navy,true,149);
+  text('Customers owe   '+decimal(r.customer),201,y+25,11,blue,true,166);
+  text('Owed to suppliers   '+decimal(r.supplier),553,y+25,11,purple,true,181,true);
+  y+=62;
+  const dayHead=()=>{heading('Daily results');table(['Date','Sales','Returns','Stock cost','Expenses','Net profit'],true)};
+  dayHead();
+  const dayValues=d=>[d.sales,d.returns,d.cost,d.expenses,d.profit].map(decimal);
+  r.days.forEach((d,i)=>{
+    if(y+50>790){page('Daily results · continued');dayHead()}
+    table([date(d.d),...dayValues(d)],false,false,i%2,true);
+  });
+  if(y+52>790){page('Daily results');dayHead()}
+  table(['Total',...dayValues(r)],false,true,false,true);
+  y+=19;text(r.count+' invoices   /   '+r.days.length+' days with activity   /   Dates without activity are omitted.',32,y,10,muted);
+  if(y+70<=794){
+    y+=15;
+    const cash=figures(r.rows.filter(x=>x.method==='Cash')).flow;
+    box(32,y,531,45,pale);
+    [['Cash movement',cash],['Card and bank movement',r.flow-cash],['Stock purchased',r.purchases]].forEach(([k,n],i)=>{
+      text(k,44+i*174,y+16,10,muted,true,154);
+      text(decimal(n),44+i*174,y+33,12,navy,true,154);
+    });
+  }
+  if(!brief){
+    // Reconcile amounts outstanding per original bill. Do not repeat transaction entries.
+    page('Accounts and expenses');
+    const category=new Map();
+    for(const x of r.rows.filter(x=>x.kind==='Expenses'))category.set(x.title,(category.get(x.title)||0)-x.n);
+    if(category.size){
+      heading('Expenses by type');
+      for(const [name,n] of [...category].sort((a,b)=>b[1]-a[1])){
+        if(y+31>788){page('Expense categories · continued')}
+        box(32,y,531,28,pale);box(32,y,3,28,red);
+        text(name,43,y+18,11,ink,true,220);
+        box(276,y+12,145,5,rule);box(276,y+12,145*n/r.expenses,5,'#ce5862');
+        text(decimal(n),553,y+18,11,red,true,114,true);y+=31;
+      }
+      y+=20;
+    }
+    for(const side of ['Customer','Supplier']){
+      const list=r.accounts.filter(a=>a.side===side);
+      const head=()=>{heading(side==='Customer'?'Customer dues':'Supplier dues');
+        table(['Bill','Opening','New credit','Paid','Credits¹','Closing'],true)};
+      if(y+102>785)page('Accounts and expenses');
+      head();
+      const fields=['opening','added','paid','credit','closing'];
+      for(const a of list){
+        if(y+79>780){page('Balances · continued');head()}
+        text(a.name,39,y+15,11,navy,true,514);y+=21;
+        table([a.ref,...fields.map(k=>decimal(a[k]))],false,false,true);
+      }
+      if(y+26>786){page('Balances · continued');head()}
+      table(['Total',...fields.map(k=>decimal(sum(list,a=>a[k])))],false,true);y+=19;
+    }
+    if(y+42>794)page('Account notes');
+    text('¹ Credits reduce outstanding balances when goods are returned.',32,y,10,muted);
+    text('Opening + new credit − payments − credits = closing balance. Fully paid cash purchases appear in the activity log.',32,y+16,10,muted);
+    if(r.days.length)page('Activity by date');
+    for(const day of r.days){
+      const dayHeader=continued=>{
+        box(32,y,531,30,navy);
+        text(date(day.d)+(continued?'  /  continued':''),42,y+20,13,white,true,190);
+        text('Sales  '+decimal(day.sales)+'     Expenses  '+decimal(day.expenses)+'     Profit  '+decimal(day.profit),553,y+20,11,white,true,327,true);
+        y+=30;box(32,y,531,21,pale);
+        text('TYPE  /  TIME',42,y+14,9,muted,true);
+        text('DETAILS',152,y+14,9,muted,true);
+        text('AMOUNT  /  METHOD',553,y+14,9,muted,true,111,true);y+=21;
+      };
+      let first=true;
+      for(const x of day.entries){
+        const lines=x.lines.flatMap((v,i)=>wrap(v,278,11,i===0).map((str,j)=>({str,bold:i===0&&j===0})));
+        let continued=false;
+        while(lines.length){
+          const needed=20+15*Math.max(2,Math.min(5,lines.length));
+          if(y+needed+(first?51:0)>795){page('Activity by date');if(!first)dayHeader(true)}
+          if(first){dayHeader(false);first=false}
+          const take=lines.splice(0,Math.floor((794-y-18)/15));
+          const h=18+15*Math.max(2,take.length);
+          const color=({Sales:blue,Returns:red,Expenses:red,Suppliers:purple,Dues:x.n<0?purple:green,Drawer:muted})[x.kind];
+          box(32,y+9,3,h-18,color);
+          text(x.type,42,y+19,11,color,true,103);
+          text(continued?'Continued':x.t||'',42,y+34,10,muted);
+          take.forEach((v,i)=>text(v.str,152,y+19+i*15,11,v.bold?ink:muted,v.bold,278));
+          if(!continued){
+            text(x.n===null?'—':decimal(x.n),553,y+19,12,color,true,111,true);
+            text(x.method||'',553,y+34,10,muted,false,110,true);
+          }
+          y+=h;box(32,y-1,531,0.7,rule);continued=true;
+        }
+      }
+      y+=16;
+    }
+  }
+  pages.forEach((sheet,i)=>{
+    ops=sheet;box(32,805,531,1,rule);
+    text('DESIGN PREVIEW    /    '+(brief?'SUMMARY':'PRIVATE SHOP RECORD'),32,825,9,muted,true);
+    text('Page '+(i+1)+' of '+pages.length,563,825,10,muted,true,120,true);
+  });
+  return pages;
 }
-function askNumber(id) {
-  modal(
-    'Send receipt',
-    form(
-      'openChat',
-      field(
-        'WhatsApp number',
-        'number',
-        sale(id).tel || '',
-        'tel',
-        'required placeholder="+974 1234 5678"',
-      ) +
-        '<small>Eight local digits use Qatar +974. Include the country code for other numbers. Review the receipt text in WhatsApp and tap Send.</small>',
-      'Open WhatsApp',
-    ) +
-      btn('Share PDF instead', 'sharePDF(slipFile)', 'outline full space') +
-      '<small>For a PDF, select the recipient in the share menu.</small>',
-    'receipt(' + id + ')',
-  );
+
+
+// Standard PDF fonts keep English statements searchable and small.
+// For names outside WinAnsi, render with the device fonts instead.
+
+function reportLogo() {
+  const img = $('header img');
+
+  if (!img?.naturalWidth) return null;
+
+  try {
+    const c = document.createElement('canvas');
+    c.width = c.height = 160;
+
+    const ctx = c.getContext('2d');
+
+    // Draw a perfect circular clipping area
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(80, 80, 80, 0, Math.PI * 2);
+    ctx.closePath();
+    ctx.clip();
+
+    // White circular background
+    ctx.fillStyle = 'white';
+    ctx.fillRect(0, 0, 160, 160);
+
+    // Keep the complete logo inside the circle
+    const f = Math.min(
+      152 / img.naturalWidth,
+      152 / img.naturalHeight
+    );
+
+    const w = f * img.naturalWidth;
+    const h = f * img.naturalHeight;
+
+    ctx.drawImage(
+      img,
+      (160 - w) / 2,
+      (160 - h) / 2,
+      w,
+      h
+    );
+
+    ctx.restore();
+
+    c.toDataURL('image/jpeg', 0.95);
+    return c;
+
+  } catch {
+    return null;
+  }
 }
-function openChat({ number }) {
-  let n = number.replace(/[\s().-]/g, '').replace(/^(\+|00)/, '');
-  if (/^\d{8}$/.test(n)) n = '974' + n;
-  need(/^[1-9]\d{7,14}$/.test(n), 'Enter a valid WhatsApp number with country code.');
-  window.open('https://wa.me/' + n + '?text=' + encodeURIComponent(slipText), '_blank', 'noopener');
+
+function renderSheet(sheet,logo,scale){
+  const canvas=document.createElement('canvas');
+  canvas.width=595*scale;canvas.height=842*scale;
+  const c=canvas.getContext('2d');c.scale(scale,scale);
+  for(const op of sheet){
+    c.fillStyle=op.color;
+    if(op.str===undefined)c.fillRect(op.x,op.y,op.w,op.h);
+    else{
+      c.save();c.translate(op.x,op.y);c.scale(op.scale,1);
+      c.font=(op.bold?'bold ':'')+op.size+'px Arial';c.fillText(op.str,0,0);c.restore();
+    }
+  }
+  if(logo)c.drawImage(logo,31,17,43,43);
+  return {canvas,w:595,h:842};
 }
-function downloadPDF(file) {
+function statementPDF(name,pages,logo){
+  const specials={'–':150,'—':151,'−':45,'’':146,'‘':145,'“':147,'”':148,'…':133,'•':149};
+  const code=c=>specials[c]??c.charCodeAt(0);
+  if(pages.some(page=>page.some(o=>o.str&&[...o.str].some(c=>code(c)>255))))
+    return pdfPages(name,pages.length,i=>renderSheet(pages[i],logo,2));
+  const hex=s=>[...s].map(c=>code(c).toString(16).padStart(2,'0')).join('');
+  const rgb=c=>c.slice(1).match(/../g).map(x=>(parseInt(x,16)/255).toFixed(3)).join(' ');
+  const parts=[],offset=[0];
+  let size=0;
+  function put(v){
+    const bytes=typeof v==='string'?new TextEncoder().encode(v):v;
+    parts.push(bytes);size+=bytes.length;
+  }
+  function object(id,body,data){
+    offset[id]=size;put(id+' 0 obj\n'+body);
+    if(data){put('\nstream\n');put(data);put('\nendstream')}
+    put('\nendobj\n');
+  }
+  put('%PDF-1.4\n');
+  object(1,'<< /Type /Catalog /Pages 2 0 R >>');
+  object(2,'<< /Type /Pages /Count '+pages.length+' /Kids ['+pages.map((_,i)=>(5+i*2)+' 0 R').join(' ')+'] >>');
+  ['Helvetica','Helvetica-Bold'].forEach((font,i)=>object(i+3,'<< /Type /Font /Subtype /Type1 /BaseFont /'+font+' /Encoding /WinAnsiEncoding >>'));
+  const logoId=5+2*pages.length;
+  pages.forEach((ops,i)=>{
+    const id=5+i*2;
+    let stream=ops.map(o=>{
+      const color=rgb(o.color)+' rg ';
+      if(o.str===undefined)return color+[o.x,842-o.y-o.h,o.w,o.h].map(n=>n.toFixed(3)).join(' ')+' re f';
+      return color+'BT /'+(o.bold?'B':'R')+' '+o.size+' Tf '+(100*o.scale).toFixed(3)+' Tz '+
+        o.x.toFixed(3)+' '+(842-o.y).toFixed(3)+' Td <'+hex(o.str)+'> Tj ET';
+    }).join('\n');
+    if(logo)stream+='\nq 43 0 0 43 31 782 cm /Logo Do Q';
+    const assets=logo?' /XObject << /Logo '+logoId+' 0 R >>':'';
+    object(id,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /R 3 0 R /B 4 0 R >>'+assets+' >> /Contents '+(id+1)+' 0 R >>');
+    object(id+1,'<< /Length '+stream.length+' >>',stream);
+  });
+  if(logo){
+    const bytes=Uint8Array.from(atob(logo.toDataURL('image/jpeg',0.95).split(',')[1]),c=>c.charCodeAt(0));
+    object(logoId,'<< /Type /XObject /Subtype /Image /Width 160 /Height 160 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+bytes.length+' >>',bytes);
+  }
+  const start=size;
+  put('xref\n0 '+offset.length+'\n0000000000 65535 f \n');
+  offset.slice(1).forEach(n=>put(String(n).padStart(10,'0')+' 00000 n \n'));
+  put('trailer\n<< /Size '+offset.length+' /Root 1 0 R >>\nstartxref\n'+start+'\n%%EOF');
+  return new File(parts,name+'.pdf',{type:'application/pdf'});
+}
+let statementChoice,statementSheets,statementMark;
+function statementPreview({start,end,scope='Full records'}){
+  const r=buildReport(start,end),brief=scope==='Family summary';
+  statementChoice={start,end,scope};
+  statementSheets=statementLayout(r,brief);
+  statementMark=reportLogo();
+  reportFile=statementPDF((brief?'Summary-':'Statement-')+start+'-'+end,statementSheets,statementMark);
+  modal(scope,'<div class="stack">'+
+    '<b>'+r.period+'</b><small>'+(brief?'Totals only. No customer names, suppliers, notes or device identifiers.':
+      'Private records include names, payment details, notes and device identifiers. Check the recipient before sharing.')+'</small>'+
+    '<div class="statementActions">'+btn('Download PDF','downloadFile(reportFile)','primary')+
+    btn('WhatsApp','sharePDF(reportFile)','wa')+btn('Print','printPDF(reportFile)','outline')+'</div>'+
+    '<small>Select WhatsApp and a recipient. If sharing is unavailable, attach the downloaded PDF manually.</small>'+
+    '<div class="line">'+btn('Previous','showSheet(sheetIndex-1)','outline')+'<b id="pageCount"></b>'+
+    btn('Next','showSheet(sheetIndex+1)','outline')+'</div><img id="sheet" alt="Statement page preview">'+
+    btn('Change dates or report type','statement(statementChoice)','outline')+'</div>');
+  showSheet(0);
+}
+let sheetIndex=0;
+function showSheet(i){
+  if(i<0||i>=statementSheets.length)return;
+  sheetIndex=i;
+  const label=$('#pageCount');
+  label.textContent=(i+1)+' / '+statementSheets.length;
+  label.previousElementSibling.disabled=i===0;
+  label.nextElementSibling.disabled=i===statementSheets.length-1;
+  $('#sheet').src=renderSheet(statementSheets[i],statementMark,2).canvas.toDataURL();
+}
+
+
+function downloadFile(file) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(file);
   a.download = file.name;
@@ -3114,46 +3486,13 @@ async function sharePDF(file) {
       if (e.name === 'AbortError') return;
     }
   }
-  downloadPDF(file);
+  downloadFile(file);
+  if(file===slipFile && $('#docHint'))$('#docHint').textContent='File sharing is unavailable here. Attach the downloaded PDF in WhatsApp.';
   toast('Attach the downloaded PDF in WhatsApp.');
 }
 
 // Offline PDF writer. Raster pages preserve names in any script supported by the device.
-function makePDF(name, title, lines, slip) {
-  const canvas = document.createElement('canvas'),
-    ctx = canvas.getContext('2d');
-  const w = slip ? 226 : 595,
-    h = slip ? 425 : 842,
-    p = slip ? 13 : 38,
-    size = slip ? 10 : 12,
-    step = size + 7;
-  canvas.width = w * 3;
-  canvas.height = h * 3;
-  ctx.scale(3, 3);
-  ctx.font = size + 'px Arial';
-  const count = Math.floor((h - 2 * p - 80) / step);
-  const wrapped = [];
-  for (const line of lines) {
-    if (!slip && /^\d{4}-\d{2}-\d{2} /.test(line) && count - (wrapped.length % count) < 4) {
-      while (wrapped.length % count) wrapped.push('');
-    }
-    let row = '';
-    for (const token of line.split(/(\s+)/)) {
-      if (ctx.measureText(row + token).width > w - 2 * p && row) {
-        wrapped.push(row);
-        row = '';
-      }
-      for (const ch of token) {
-        if (ctx.measureText(row + ch).width > w - 2 * p) {
-          wrapped.push(row);
-          row = '';
-        }
-        row += ch;
-      }
-    }
-    wrapped.push(row.trim());
-  }
-  const pages = Math.max(1, Math.ceil(wrapped.length / count));
+function pdfPages(name,pages,getPage){
   const parts = [],
     offset = [0];
   let bytes = 0;
@@ -3177,25 +3516,7 @@ function makePDF(name, title, lines, slip) {
       '] >>',
   );
   for (let i = 0; i < pages; i++) {
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(0, 0, w, h);
-    const logo = $('header img'),
-      hasLogo = logo?.naturalWidth;
-    if (hasLogo) ctx.drawImage(logo, p, p, 22, 22);
-    ctx.fillStyle = '#111827';
-    ctx.font = 'bold ' + (size + 5) + 'px Arial';
-    ctx.fillText(db.shop, p + (hasLogo ? 28 : 0), p + 17, w - 2 * p - 28);
-    ctx.fillStyle = '#065ba7';
-    ctx.font = 'bold ' + size + 'px Arial';
-    ctx.fillText(title, p, p + 40);
-    ctx.fillRect(p, p + 50, w - 2 * p, 1);
-    ctx.fillStyle = '#111827';
-    ctx.font = size + 'px Arial';
-    wrapped
-      .slice(i * count, (i + 1) * count)
-      .forEach((v, j) => ctx.fillText(v, p, p + 69 + j * step, w - 2 * p));
-    ctx.fillStyle = '#48566a';
-    ctx.fillText('Demo   ·   ' + (i + 1) + ' / ' + pages, p, h - p);
+    const {canvas,w,h}=getPage(i);
     const image = Uint8Array.from(atob(canvas.toDataURL('image/jpeg', 0.94).split(',')[1]), (c) =>
       c.charCodeAt(0),
     );
@@ -3235,6 +3556,305 @@ function makePDF(name, title, lines, slip) {
   put('trailer\n<< /Size ' + offset.length + ' /Root 1 0 R >>\nstartxref\n' + start + '\n%%EOF');
   return new File(parts, name + '.pdf', { type: 'application/pdf' });
 }
+// Qatar calendar months. Acknowledging a reminder never edits accounting records.
+const monthStart = d => d.slice(0,7)+'-01';
+const previousMonth = d => monthStart(shift(monthStart(d),-1));
+const nextMonth = d => monthStart(shift(monthStart(d),32));
+const monthName = d => date(d,{month:'long',year:'numeric'});
+const longDay = d => date(d,{day:'2-digit',month:'long',year:'numeric'});
+const allStart = '0001-01-01';
+let observedDay=today(), monthImage;
+const prompted=new Set();
+
+// Allocate the unpaid balance by invoice date, even when payment arrives later.
+function duesSplit(first,last){
+  const dates=new Map(db.sales.map(s=>['#'+s.id,s.d]));
+  let currentDue=0,olderDue=0;
+  for(const a of accountsAt(allStart,last)){
+    if(a.side!=='Customer'||a.closing<=0||!dates.has(a.ref))continue;
+    if(dates.get(a.ref)<first)olderDue+=a.closing;
+    else currentDue+=a.closing;
+  }
+  return {currentDue,olderDue,outstanding:currentDue+olderDue};
+}
+function duePair(m){
+  return '<span class="duePair"><span>This month<b>'+money(m.currentDue)+'</b></span>'+
+    '<span>Previous months<b>'+money(m.olderDue)+'</b></span></span>';
+}
+function monthlyFigures(first){
+  const last=first===monthStart(today())?today():shift(nextMonth(first),-1);
+  const monthly=stats(first,last);
+  const discounts=sum(db.sales.filter(s=>s.d>=first&&s.d<=last),s=>s.discount||0);
+  return {first,last,...monthly,discounts,...duesSplit(first,last),overall:stats(allStart,last).profit};
+}
+function initialiseReminders(){
+  if(db.firstReportMonth)return;
+  const current=monthStart(today()),previous=previousMonth(current);
+  const hasPrevious=[db.sales,db.expenses,db.refunds,db.payments,db.buys]
+    .some(rows=>rows.some(x=>x.d>=previous&&x.d<current));
+  db.firstReportMonth=today()===current||hasPrevious?previous:current;
+  db.finishedReports={};
+  persist();
+}
+function pendingMonths(){
+  const result=[];
+  for(let m=db.firstReportMonth;m&&m<monthStart(today());m=nextMonth(m)){
+    if(!db.finishedReports?.[m])result.unshift(m);
+  }
+  return result;
+}
+function remindIfReady(){
+  if(locked||dlg.open||document.hidden||page!=='home'||cart.length||trade)return;
+  const m=pendingMonths().find(d=>!prompted.has(d));
+  if(!m)return;
+  prompted.add(m);
+  openMonth(m);
+}
+function checkCalendar(){
+  if(document.hidden||dlg.open)return;
+  if(observedDay!==today()){
+    observedDay=today();
+    if(rangeName!=='Choose dates')selectRange(rangeName);
+    else render();
+  }
+  remindIfReady();
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkCalendar()});
+window.addEventListener('pageshow',checkCalendar);
+setInterval(checkCalendar,30000);
+function finishMonth(m){
+  if(m>=monthStart(today()))return;
+  db.finishedReports[m]=today();
+  save('Monthly reminder completed. Your records are unchanged.',false);
+}
+function reminderMenu(){
+  return pendingMonths().map(m=>menu('bell',monthName(m)+' is ready','Review and share the monthly image',
+    "openMonth('"+m+"')")).join('');
+}
+function monthArchive(){
+  const current=monthStart(today());
+  modal('Monthly summaries','<div class="stack">'+
+    field('Choose a month','month',current.slice(0,7),'month','max="'+current.slice(0,7)+'" id="monthPicker"')+
+    btn('View summary',"run(()=>{const m=$('#monthPicker').value+'-01';need(m.length===10&&m<=monthStart(today()),'Choose a current or past month.');openMonth(m)})",'primary')+
+    '<small>Past summaries use records through the last day of that month. Later corrections appear when you reopen the summary.</small>'+
+    reminderMenu()+Object.keys(db.finishedReports||{}).sort().reverse().map(m=>menu('check',monthName(m),'Reminder completed',
+      "openMonth('"+m+"')")).join('')+'</div>');
+}
+function periodDetails(a,b){
+  period='Custom';from=a;to=b;navTo('reports');
+}
+// The dashboard and shared image use the same six cells in reading order.
+function monthCells(m){
+  return [
+    [['Net sales',m.sales]],
+    [['Cost of goods sold',m.cost,'#17ad76']],
+    [['Gross profit',m.gross,'#148be6']],
+    [['Expenses',m.expenses,'#ec9917']],
+    [['Monthly dues',m.currentDue],['Overall dues',m.outstanding]],
+    [['Monthly net profit',m.profit]]
+  ];
+}
+function monthlyCard(){
+  const m=monthlyFigures(monthStart(today()));
+  const link="openMonth('"+m.first+"')";
+  return '<section class="card counter monthly"><div class="monthHead"><h2>Started '+longDay(m.first)+'</h2>'+
+    btn(icon('share')+' Share',link,'monthShare')+'</div><div class="sixCells">'+
+    monthCells(m).map(rows=>{
+      const dues=rows.length===2;
+      const body=rows.map(([title,value,dot])=>
+        '<span><span class="metricLabel">'+(dot?'<i style="background:'+dot+'"></i>':'')+title+'</span>'+
+        '<strong>'+money(value)+'</strong></span>').join('');
+      return btn(body,dues?"openHistory('Outstanding')":link,dues?'metric duesMetric':'metric');
+    }).join('')+'</div></section>';
+}
+
+// A shareable portrait image with no names, phone numbers or device identifiers.
+function monthPicture(m){
+  const c=document.createElement('canvas');c.width=1080;c.height=1104;
+  const g=c.getContext('2d');g.scale(2,2);
+  const navy='#132b49',muted='#4c6075',green='#00694e',red='#a12d37',blue='#105da2';
+  function box(x,y,w,h,color,r=0){
+    g.fillStyle=color;g.beginPath();
+    if(g.roundRect)g.roundRect(x,y,w,h,r);else g.rect(x,y,w,h);
+    g.fill();
+  }
+  function label(str,x,y,size,color=navy,bold=false,width=466){
+    g.fillStyle=color;g.font=(bold?'700 ':'400 ')+size+'px Arial';g.fillText(str,x,y,width);
+  }
+  box(0,0,540,552,'#ffffff');box(0,0,540,159,navy);box(0,156,540,4,'#1abcac');
+  box(27,24,42,42,'white',8);
+  const mark=reportLogo();
+  if(mark)g.drawImage(mark,28,25,40,40);else label(shopMark(),34,52,19,navy,true,29);
+  label(db.shop,82,52,23,'white',true,425);
+  label(monthName(m.first),27,103,31,'white',true);
+  label(date(m.first)+' – '+date(m.last)+'   /   Qatar   /   QAR',27,134,15,'#d1e8ff');
+  monthCells(m).forEach((rows,i)=>{
+    const x=i%2?277:27,y=183+116*Math.floor(i/2);
+    box(x,y,236,104,'#cdd3dc',15);
+    box(x+1,y+1,234,102,i?'#f6f6f8':'#e1f1ff',14);
+    if(rows.length===2){
+      rows.forEach(([title,value],j)=>{
+        label(title,x+15,y+34+j*44,14,muted,false,99);
+        g.textAlign='right';
+        label(decimal(value),x+220,y+34+j*44,17,navy,true,106);
+        g.textAlign='left';
+      });
+      box(x+15,y+52,206,1,'#cdd3dc');
+    }else{
+      const [title,value,dot]=rows[0];
+      if(dot)box(x+16,y+29,9,9,dot,5);
+      label(title,x+(dot?33:15),y+40,18,muted,false,186);
+      label(decimal(value),x+15,y+77,28,navy,true,206);
+    }
+  });
+  return c;
+}
+function openMonth(first){
+  const m=monthlyFigures(first),pending=pendingMonths().includes(first);
+  prompted.add(first);
+  const url=monthPicture(m).toDataURL('image/png');
+  const bytes=Uint8Array.from(atob(url.split(',')[1]),ch=>ch.charCodeAt(0));
+  monthImage=new File([bytes],'Monthly-'+first.slice(0,7)+'.png',{type:'image/png'});
+  modal(pending?'Your monthly summary is ready':monthName(first),
+    '<div class="stack">'+(pending?'<small>The new month has started. Share this image, then mark the reminder done.</small>':'')+
+    '<img class="monthPicture" alt="Monthly summary for '+monthName(first)+'" src="'+url+'">'+
+    grid(btn('WhatsApp','shareMonth()','wa'),btn('Save image','downloadFile(monthImage)','outline'))+
+    '<small id="monthHint">Choose WhatsApp and the recipient in the share menu. Nothing is sent automatically.</small>'+
+    (pending?btn('Mark done',"finishMonth('"+first+"')",'primary')+btn('Remind me later','closeBox()','outline'):'')+
+    btn('Detailed statement',"statement({start:'"+first+"',end:'"+m.last+"'})",'link')+'</div>');
+}
+async function shareMonth(){
+  const data={files:[monthImage]};
+  try{
+    if(navigator.share&&navigator.canShare?.(data)){await navigator.share(data);return}
+  }catch(e){if(e.name==='AbortError')return}
+  downloadFile(monthImage);
+  if($('#monthHint'))$('#monthHint').textContent='Attach the downloaded PNG in WhatsApp and choose the recipient.';
+}
+
+
+// Outstanding customer invoices, independent of the dashboard date filter.
+function outstandingGroups(){
+  const groups=new Map();
+  const open=accountsAt(allStart,today()).filter(a=>a.side==='Customer'&&a.closing>0);
+  const invoices=new Map(db.sales.map(s=>['#'+s.id,s]));
+  for(const a of open){
+    const s=invoices.get(a.ref);
+    if(!s)continue;
+    const name=buyer(s).trim(),tel=(s.tel||'').trim();
+    let digits=tel.replace(/\D/g,'').replace(/^00/,'');
+    if(digits.length===8)digits='974'+digits;
+    // Do not merge people by name alone when the phone number is missing.
+    const key=digits?name.toLowerCase().replace(/\s+/g,' ')+'|'+digits:a.ref;
+    const g=groups.get(key)||{name,tel,bills:[],total:0,balance:0};
+    g.bills.push({s,balance:a.closing});
+    g.total+=s.total;
+    g.balance+=a.closing;
+    groups.set(key,g);
+  }
+  return [...groups.values()].sort((a,b)=>b.balance-a.balance);
+}
+function outstandingRows(){
+  const groups=outstandingGroups(),amount=sum(groups,g=>g.balance);
+  const words=query.toLowerCase().trim().split(/\s+/);
+  const matches=groups.filter(g=>{
+    const text=[g.name,g.tel,g.tel.replace(/\D/g,''),...g.bills.flatMap(({s})=>['#'+s.id,
+      ...s.lines.flatMap(x=>[x.name,x.imei,x.imei2,x.serial,x.code])])].join(' ').toLowerCase();
+    return words.every(w=>text.includes(w));
+  });
+  return '<section class="dueBanner"><small>Customers owe · All months</small><strong>'+money(amount)+
+    '</strong>'+duePair(duesSplit(monthStart(today()),today()))+'<small>'+sum(groups,g=>g.bills.length)+' unpaid invoices · '+date(today())+'</small></section>'+
+    (groups.length?btn(icon('exportFile')+' Share or print full list','duesDocument()','primary full space'):'')+
+    matches.map(g=>'<section class="card space debtCard"><div class="line"><b>'+esc(g.name)+'</b><b>'+money(g.balance)+'</b></div>'+
+      '<small>'+esc(g.tel||'No contact recorded')+'</small>'+
+      g.bills.map(({s,balance})=>btn('<span>#'+s.id+' · '+date(s.d)+'<small>Invoice '+money(s.total)+'</small></span>'+
+        '<b>'+money(balance)+' ›</b>','receipt('+s.id+')','debtBill')).join('')+'</section>').join('')+
+    (matches.length?'':empty(groups.length?'No matching customers.':'No unpaid customer invoices.'));
+}
+function duesLayout(groups){
+  const navy='#142c49',muted='#435873',amber='#824900',pale='#edf3fa',white='#ffffff';
+  const pages=[];
+  let ops,y;
+  const box=(x,y,w,h,color)=>ops.push({x,y,w,h,color});
+  const measure=document.createElement('canvas').getContext('2d');
+  function text(value,x,y,size,color=navy,bold=false,max=520,right=false){
+    const str=String(value);measure.font=(bold?'bold ':'')+size+'px Arial';
+    const width=measure.measureText(str).width,scale=Math.min(1,max/Math.max(1,width));
+    ops.push({str,x:right?x-width*scale:x,y,size,color,bold,scale});
+  }
+  const count=sum(groups,g=>g.bills.length),total=sum(groups,g=>g.total),dueTotal=sum(groups,g=>g.balance);
+  function newPage(){
+    ops=[];pages.push(ops);
+    box(0,0,595,842,white);box(0,0,595,78,navy);box(0,76,595,3,'#1cb6a3');
+    box(31,17,43,43,white);text(shopMark(),39,44,18,navy,true,27);
+    text(db.shop,87,34,18,white,true,290);
+    text('Outstanding customer dues',87,55,12,'#c9e5ff');
+    text(date(today()),563,34,12,white,true,165,true);
+    text('ALL MONTHS   /   QAR',563,54,10,white,true,165,true);
+    y=102;
+    if(pages.length===1){
+      [['Open invoice value',total],['Paid or credited',total-dueTotal],['Remaining dues',dueTotal]].forEach(([k,n],i)=>{
+        const x=32+180*i;
+        box(x,y,171,63,i===2?'#fff1d6':pale);
+        text(k,x+11,y+20,11,muted,true,149);
+        text(decimal(n),x+11,y+47,19,i===2?amber:navy,true,149);
+      });
+      y+=85;
+      const split=duesSplit(monthStart(today()),today());
+      text('Due by invoice date   /   This month   '+money(split.currentDue)+'     ·     Previous months   '+money(split.olderDue),32,y,12,amber,true,530);
+      y+=22;
+      text(count+' open invoices. Credits include returns and trade-ins. Fully settled invoices are excluded.',32,y,10,muted);
+      y+=20;
+    }
+    box(32,y,531,28,navy);
+    text('Invoice and date',42,y+18,11,white,true);
+    ['Invoice total','Paid / credited','Remaining'].forEach((v,i)=>text(v,316+118*i,y+18,11,white,true,105,true));
+    y+=28;
+  }
+  newPage();
+  for(const g of groups){
+    let first=true;
+    for(const {s,balance} of g.bills){
+      const next=y+(first?82:30)>782;
+      if(next)newPage();
+      if(first||next){
+        box(32,y,531,47,pale);
+        text(g.name+(first?'':' (continued)'),42,y+18,13,navy,true,340);
+        text(g.tel||'No contact recorded',42,y+35,11,muted,false,340);
+        text('Due '+decimal(g.balance),552,y+26,12,amber,true,160,true);
+        y+=47;first=false;
+      }
+      text('#'+s.id+'   ·   '+date(s.d),42,y+19,11,navy,false,158);
+      [s.total,s.total-balance,balance].forEach((n,i)=>text(decimal(n),316+118*i,y+19,11,i===2?amber:navy,i===2,108,true));
+      y+=29;box(32,y-1,531,0.7,'#ced8e3');
+    }
+    y+=7;
+  }
+  pages.forEach((p,i)=>{
+    ops=p;box(32,805,531,1,'#ced8e3');
+    text('PRIVATE CUSTOMER RECORD    /    DESIGN PREVIEW',32,825,9,muted,true);
+    text('Page '+(i+1)+' of '+pages.length,563,825,10,muted,true,120,true);
+  });
+  return pages;
+}
+function duesDocument(){
+  const groups=outstandingGroups();
+  if(!groups.length)return toast('No outstanding customer dues.');
+  statementSheets=duesLayout(groups);
+  statementMark=reportLogo();
+  reportFile=statementPDF('Customer-dues-'+today(),statementSheets,statementMark);
+  modal('Remaining dues','<div class="stack"><small>This private list includes all outstanding customers and their contacts, even when search is active. Share only with authorised recipients.</small>'+
+    '<div class="statementActions">'+btn('Download PDF','downloadFile(reportFile)','primary')+
+    btn('WhatsApp','sharePDF(reportFile)','wa')+btn('Print','printPDF(reportFile)','outline')+'</div>'+
+    '<small>Choose WhatsApp and the recipient. If sharing is unavailable, attach the downloaded PDF manually.</small>'+
+    '<div class="line">'+btn('Previous','showSheet(sheetIndex-1)','outline')+'<b id="pageCount"></b>'+
+    btn('Next','showSheet(sheetIndex+1)','outline')+'</div><img id="sheet" alt="Outstanding customer balances"></div>');
+  showSheet(0);
+}
+
+
+initialiseReminders();
+dlg.addEventListener('close',()=>{if(!dlg.open)checkCalendar()});
 if (!db.brandUpdated) {
   if (['TEST MOBILES 17', 'MobileDesk'].includes(db.shop)) db.shop = 'Bangash Mobile';
   db.brandUpdated = true;
